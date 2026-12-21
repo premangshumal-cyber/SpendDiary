@@ -35,6 +35,15 @@ class ScreenTest {
         File(dir,"$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG,100,it) }
     }
 
+    @Test fun accountDismissalKeepsDraft() {
+        waitLabel("New expense")
+        click("5")
+        rule.onNodeWithContentDescription("Diary account").performClick()
+        waitLabel("Sign in with Google")
+        click("Continue without signing in")
+        waitLabel("Save ₹5")
+    }
+
     @Test fun resumeAndSaveOnlyOnce() {
         waitLabel("New expense")
         val model = ViewModelProvider(rule.activity)[DiaryModel::class.java]
@@ -130,7 +139,7 @@ class ScreenTest {
         val secure = android.view.WindowManager.LayoutParams.FLAG_SECURE
         rule.runOnIdle { Assert.assertTrue(rule.activity.window.attributes.flags and secure != 0) }
         click("Privacy policy")
-        waitLabel("SpendDiary for Android · 21 December 2026")
+        waitLabel("SpendDiary for Android · 22 December 2026")
         click("Cancel")
         waitLabel("••••")
         rule.onAllNodesWithText("₹9").assertCountEquals(0)

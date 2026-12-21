@@ -39,7 +39,7 @@ object Legacy {
                 view.settings.apply {
                     allowFileAccess = false
                     allowContentAccess = false
-                    // The manifest omits INTERNET. Intercept the one bundled page
+                    // Even with INTERNET, intercept the one bundled page
                     // at the original HTTPS origin and reject every other request.
                     domStorageEnabled = true
                     javaScriptEnabled = true

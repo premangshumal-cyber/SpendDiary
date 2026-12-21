@@ -1,5 +1,12 @@
 # Release history
 
+## 2.2.0 · Android code 4 · unreleased
+
+- Keeps the 2.1.0 guest ledger and drafts on the device. Importing guest records into a Google account requires a separate choice.
+- Adds optional Google sign-in, account-specific Room storage, an offline change queue, conflict review and recovery of server-confirmed expenses.
+- Adds verification for the current account after sync errors. Access and quota failures leave pending changes stored locally.
+- Checks the Firebase configuration for the original package and Android OAuth certificate before building a linked update.
+
 ## 2.1.0 · Android code 3
 
 - Restores the original application ID for the owner-signed update. Retains the Room schema and the checked migration reader from the 2.0 branch.

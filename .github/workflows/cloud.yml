@@ -1,0 +1,92 @@
+name: Diary verification
+on:
+  push:
+    branches: [feature/google-auth-cloud-sync]
+    paths: ['native/**', 'cloud/**', '.github/workflows/cloud.yml', 'firebase.json']
+  pull_request:
+    branches: [main]
+    paths: ['native/**', 'cloud/**', '.github/workflows/cloud.yml', 'firebase.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+          pip install openpyxl==3.1.5
+      - run: android/gradlew -p native testDebugUnitTest lintRelease assembleRelease bundleRelease --continue --console=plain
+      - run: python3 native/verify.py
+      - run: |
+          python3 cloud/evidence.py
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          apk=$(find native/build/outputs/apk/release -name '*unsigned.apk')
+          "$tools/aapt" dump badging "$apk" | head -1
+          "$tools/aapt" dump permissions "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          unzip -tq native/build/outputs/bundle/release/*.aab
+          android/gradlew -p native -Ptrial=true assembleDebug
+          mkdir trial
+          cp native/build/outputs/apk/debug/*.apk trial/SpendDiary-v2.2.0-TEST.apk
+          "$tools/aapt" dump badging trial/*.apk | grep -F "package: name='in.premangshu.spenddiary.trial'"
+          "$tools/apksigner" verify --verbose --print-certs trial/*.apk
+          (cd trial && sha256sum *.apk | tee SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpendDiary-2.2.0-TEST-guest-only
+          path: trial/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checks
+          path: |
+            native/build/reports/
+            native/build/evidence/*.csv
+            native/schemas/
+          retention-days: 5
+      - name: Audit Android runtime dependencies
+        run: |
+          android/gradlew -p native -q runtimeInventory > "$RUNNER_TEMP/modules"
+          python3 cloud/audit.py "$RUNNER_TEMP/modules"
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check tracked files for private keys and credentials
+        run: |
+          if git ls-files | grep -Ei '(google-services.json|[.](jks|p12|keystore|pem|pfx)|service-account[^/]*[.]json)$'; then exit 1; fi
+          ! git grep -IlE -- '-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|AIza[0-9A-Za-z_-]{35}|ghp_[a-zA-Z0-9]{36}' || exit 1
+      - run: npm ci
+      - run: npm run lint && npm test && npm run build
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run test:e2e && node native/check-reader.cjs
+      - run: npm audit
+  firestore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          curl -fsSL --retry 3 https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar -o "$RUNNER_TEMP/firestore.jar"
+          echo "9d43599ed6151199e8d604dc87fac51218e49e5f3a48519b1ae560bbe5e3382d  $RUNNER_TEMP/firestore.jar" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/firestore.jar" --project_id demo-spenddiary --host 127.0.0.1 --port 8080 --rules cloud/firestore.rules > "$RUNNER_TEMP/firestore.log" 2>&1 &
+          for i in {1..60}; do grep -q 'API endpoint' "$RUNNER_TEMP/firestore.log" && break; sleep 1; done
+          python3 cloud/check.py

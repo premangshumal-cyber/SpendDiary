@@ -1,6 +1,7 @@
 buildscript {
     repositories { google(); mavenCentral() }
     dependencies {
+        classpath 'com.google.gms:google-services:4.6.0'
         classpath 'com.android.tools.build:gradle:9.4.1'
         classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.20'
         classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.3.20'
@@ -15,19 +16,53 @@ apply plugin: 'com.google.devtools.ksp'
 // Standalone installations have a separate signer and data sandbox.
 def standalone = providers.gradleProperty('standalone').orElse('false').get()
 if (!(standalone in ['true', 'false'])) throw new GradleException('Use -Pstandalone=true or false')
+def trial = providers.gradleProperty('trial').orElse('false').get() == 'true'
+def linked = providers.gradleProperty('cloud').orElse('false').get() == 'true'
+if (standalone == 'true' && (trial || linked)) throw new GradleException('Separate standalone project')
+if (linked) {
+    // Validate the same root config the Google Services plugin will read.
+    // Do not print any client config or embed it in source control.
+    def config = file('google-services.json')
+    if (!config.isFile() || !fileTree('src').matching { include '**/google-services.json' }.isEmpty()) {
+        throw new GradleException('Use one private native/google-services.json for a linked build.')
+    }
+    def data = new groovy.json.JsonSlurper().parse(config)
+    def pkg = trial ? 'in.premangshu.spenddiary.trial' : 'in.premangshu.spenddiary'
+    def clients = data.client?.findAll { it.client_info?.android_client_info?.package_name == pkg }
+    if (clients?.size() != 1) throw new GradleException('Firebase Android package mismatch.')
+    def oauth = clients[0].oauth_client ?: []
+    def web = oauth.find { it.client_type == 3 }
+    if (!web?.client_id?.endsWith('.apps.googleusercontent.com')) {
+        throw new GradleException('Enable Google sign-in and refresh the Firebase Android config.')
+    }
+    if (!trial) {
+        def fingerprint = 'ccc1bfda2e681d51f897877d8fcd4caf18615e57'
+        def match = oauth.any {
+            it.client_type == 1 && it.android_info?.package_name == pkg &&
+                it.android_info?.certificate_hash?.replace(':','')?.equalsIgnoreCase(fingerprint)
+        }
+        if (!match || !data.project_info?.project_id || data.project_info.project_id.startsWith('demo-')) {
+            throw new GradleException('Expected the original SpendDiary release SHA-1 in the Android OAuth client. Refresh the config.')
+        }
+    }
+    apply plugin: 'com.google.gms.google-services'
+}
 android {
     namespace = 'diary.spend'
     compileSdk = 37
     defaultConfig {
-        applicationId = standalone == 'true' ? 'in.premangshu.spenddiary.nativeapp' : 'in.premangshu.spenddiary'
-        manifestPlaceholders = [diaryLabel: standalone == 'true' ? 'SpendDiary 2' : 'SpendDiary']
+        applicationId = standalone == 'true' ? 'in.premangshu.spenddiary.nativeapp' : trial ? 'in.premangshu.spenddiary.trial' : 'in.premangshu.spenddiary'
+        manifestPlaceholders = [diaryLabel: standalone == 'true' ? 'SpendDiary 2' : trial ? 'SpendDiary Test' : 'SpendDiary']
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = '2.1.0'
+        versionCode = 4
+        versionName = '2.2.0'
+        buildConfigField 'boolean', 'LINKED', linked.toString()
+        buildConfigField 'boolean', 'STANDALONE', standalone
+        if (!linked) resValue 'string', 'default_web_client_id', 'unconfigured'
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true; resValues = true }
     buildTypes {
         release {
             minifyEnabled = true
@@ -47,6 +82,14 @@ android {
 ksp { arg('room.schemaLocation', "$projectDir/schemas") }
 
 dependencies {
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-firestore'
+    implementation 'androidx.credentials:credentials:1.6.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+    implementation 'androidx.work:work-runtime:2.12.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
     def bom = platform('androidx.compose:compose-bom:2025.10.01')
     implementation bom
     implementation 'androidx.compose.material3:material3'
@@ -57,6 +100,7 @@ dependencies {
     implementation 'androidx.room:room-runtime:2.8.4'
     implementation 'androidx.room:room-paging:2.8.4'
     ksp 'androidx.room:room-compiler:2.8.4'
+    implementation 'com.google.guava:guava:33.8.0-android'
     implementation 'com.google.code.gson:gson:2.13.2'
     implementation 'androidx.fragment:fragment:1.8.9'
     implementation 'androidx.biometric:biometric:1.1.0'
@@ -71,4 +115,13 @@ dependencies {
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'
     androidTestImplementation 'androidx.test:runner:1.7.0'
     debugImplementation 'androidx.compose.ui:ui-test-manifest'
+}
+
+tasks.register('runtimeInventory') {
+    doLast {
+        configurations.releaseRuntimeClasspath.incoming.resolutionResult.allComponents.each { component ->
+            def m = component.moduleVersion
+            if (m && m.group && m.version) println "MAVEN ${m.group}:${m.name} ${m.version}"
+        }
+    }
 }

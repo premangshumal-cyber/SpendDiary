@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.withLock
 import java.time.*
 
 enum class Screen { Loading, Recovery, Entry, Summary, History, Edit }
-enum class Panel { Backup, Reminder, Delete, Type, Restore, Empty, Privacy, Policy, Erase, Encrypt, Decrypt }
+enum class Panel { Account, Backup, Reminder, Delete, Type, Restore, Empty, Privacy, Policy, Erase, Encrypt, Decrypt }
 data class State(
     val screen: Screen = Screen.Loading,
     val day: LocalDate = LocalDate.now(),
@@ -32,11 +32,36 @@ data class State(
 }
 
 class DiaryApp : Application() {
-    val repository by lazy { Repository(DiaryDb.open(this)) }
+    private val stores = mutableMapOf<String?,Repository>()
+    @Synchronized fun diary(uid: String?): Repository = stores.getOrPut(uid) {
+        Repository(DiaryDb.open(this,uid),uid)
+    }
+    val repository get() = diary(null)
 }
 
 class DiaryModel(private val app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
-    private val repo get() = (app as DiaryApp).repository
+    val owner = Cloud.uid
+    val repo = (app as DiaryApp).diary(owner)
+    private val dao = repo.db.ledger()
+    val pendingCount = dao.outstanding()
+    val conflict = dao.conflict()
+    val status = dao.watch("status")
+    val complete = dao.watch("complete")
+    val lastSync = dao.watch("last")
+    val frozen = dao.watch("frozen")
+    fun sync() = Cloud.schedule(app,owner)
+    fun foreground() { Cloud.schedule(app,owner,true) }
+    fun resolve(row: Replica, local: Boolean) = runIO("Record changed. Review again.", {
+        repo.sync.resolve(row,local)
+    }) { sync() }
+
+    val guest = (app as DiaryApp).repository
+    suspend fun transfer() = withContext(Dispatchers.IO) {
+        val uid = checkNotNull(owner)
+        Cloud.checkUser(uid)
+        repo.copyClaims(guest)
+        sync()
+    }
     private val writes = Mutex()
     private val mutable = MutableStateFlow(State())
     val state = mutable.asStateFlow()
@@ -65,7 +90,15 @@ class DiaryModel(private val app: Application, private val saved: SavedStateHand
             if (month == null) flowOf(PagingData.empty()) else repo.history(month)
         }.cachedIn(viewModelScope)
 
-    init { start() }
+    init {
+        start()
+        if (owner!=null) viewModelScope.launch {
+            dao.watch("cursor").collect {
+                val last = withContext(Dispatchers.IO) { repo.lastMonth() }
+                set(s.copy(last=last,refresh=s.refresh+1))
+            }
+        }
+    }
 
     // Serialize draft persistence and commits. The commit removes its draft
     // within the same transaction, even if the UI never gets its callback.
@@ -92,10 +125,11 @@ class DiaryModel(private val app: Application, private val saved: SavedStateHand
                 val updated = withContext(Dispatchers.IO) {
                     app.cacheDir.listFiles()?.filter { it.name.startsWith("diary-") && it.extension == "tmp" }?.forEach { it.delete() }
                     repo.resetStage()
-                    if (repo.ready()) false else if (Legacy.isUpdate(app)) true
+                    if (repo.ready()) false else if (owner == null && Legacy.isUpdate(app)) true
                     else { repo.cleanInstall(); false }
                 }
                 if (updated) Legacy.migrate(app,repo)
+
                 val month = saved.get<String>("month") ?: s.current
                 val prior = saved.get<String>("route")
                 val data = withContext(Dispatchers.IO) {
@@ -197,6 +231,7 @@ class DiaryModel(private val app: Application, private val saved: SavedStateHand
             (d.date ?: "") > LocalDate.now().toString() -> notify("Choose today or an earlier date")
             else -> runIO("Could not save. Check storage or reopen the entry and retry.",
                 { repo.save(d) }) { date ->
+                sync()
                 val base = s.copy(month=date.take(7),last=maxOf(s.last,date.take(7)),refresh=s.refresh+1)
                 set(if (d.slot == "edit") base.copy(screen=Screen.History,editing=null,message="Expense updated")
                     else base.copy(fresh=Draft(),message="Expense saved"))
@@ -230,6 +265,7 @@ class DiaryModel(private val app: Application, private val saved: SavedStateHand
     fun delete() {
         val row = s.removing ?: return
         runIO("Could not delete. Reopen the entry and retry.",{ repo.delete(row) }) {
+            sync()
             set(s.copy(removing=null,panel=null,message="Expense deleted",refresh=s.refresh+1))
         }
     }
@@ -253,6 +289,7 @@ class DiaryModel(private val app: Application, private val saved: SavedStateHand
     fun restore() {
         val p = s.pending ?: return
         runIO("Restore failed. Nothing changed.",{ repo.restore(p) }) {
+            sync()
             set(s.copy(panel=null,pending=null,refresh=s.refresh+1,
                 message="Restored ${it.added} · Skipped ${it.skipped} · Conflicts ${it.conflicts}"))
             if (s.screen == Screen.Recovery) start()

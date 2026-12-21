@@ -48,7 +48,8 @@ fun Entry(s: State, vm: DiaryModel, height: Dp) {
         .padding(top=if (compact) 16.dp else 28.dp,bottom=if (compact) 0.dp else 20.dp),
         horizontalAlignment=Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth().heightIn(min=28.dp),verticalAlignment=Alignment.CenterVertically) {
-            Label(if (s.screen == Screen.Edit) "Edit expense" else "New expense",20,Ink,Semi,Modifier.weight(1f))
+            if (s.screen == Screen.Entry && !diary.spend.BuildConfig.STANDALONE) Profile(vm)
+            Fit(if (s.screen == Screen.Edit) "Edit expense" else "New expense",20,Ink,Semi,modifier=Modifier.weight(1f))
             Label(dayTitle(date,s.day,true),13,Muted,modifier=Modifier.clickable(role=Role.Button) { calendar=true })
         }
         Spacer(Modifier.height(gap))
