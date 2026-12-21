@@ -1,0 +1,47 @@
+name: Unsigned Android cloud build
+on:
+  push:
+    branches: [build/personal-android-220]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Prepare JDK and SDK
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Stage public identifiers and nonfunctional resource slots for offline configuration
+        run: |
+          PYTHONPATH=tools python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from build_linked_android import APP_ID, PROJECT, PACKAGE, CERT
+          number = APP_ID.split(':')[1]
+          stub = dict(project_info=dict(project_number=number,project_id=PROJECT,
+              storage_bucket=PROJECT+'.firebasestorage.app'), configuration_version="1",
+              client=[dict(client_info=dict(mobilesdk_app_id=APP_ID,android_client_info=dict(package_name=PACKAGE)),
+                oauth_client=[dict(client_type=1,client_id='test.apps.googleusercontent.com',
+                  android_info=dict(package_name=PACKAGE,certificate_hash=CERT['SHA-1'])),
+                  dict(client_type=3,client_id=number+'-'+'z'*32+'.apps.googleusercontent.com')],
+                api_key=[dict(current_key='PLACEHOLDER'+'Z'*28)])])
+          Path('native/google-services.json').write_text(json.dumps(stub))
+          PY
+          mkdir -p native/src/main/res/raw
+          echo '<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@string/google_api_key,@string/google_app_id,@string/default_web_client_id,@string/project_id,@string/gcm_defaultSenderId,@string/google_storage_bucket" />' > native/src/main/res/raw/cloud_keep.xml
+      - name: Assemble unsigned release
+        run: android/gradlew -p native -Pcloud=true assembleRelease --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-cloud-template
+          path: native/build/outputs/apk/release/*-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+      - name: Check cloud release
+        run: android/gradlew -p native -Pcloud=true lintRelease --console=plain
