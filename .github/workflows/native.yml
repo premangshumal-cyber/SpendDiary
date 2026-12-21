@@ -1,0 +1,83 @@
+name: Native Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/native-android-v2, main]
+    paths: ['native/**', '.github/workflows/native.yml']
+env:
+  CAP_TELEMETRY_DISABLED: '1'
+permissions:
+  contents: read
+jobs:
+  phone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run android:sync
+      - name: Set up the Android toolchain
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "system-images;android-35;google_apis;x86_64" "emulator"
+      - name: Boot isolated Android 15 emulator
+        run: |
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -f -n diary -p "$ANDROID_AVD_HOME/diary.avd" -k "system-images;android-35;google_apis;x86_64" --device pixel_6
+          test -f "$ANDROID_AVD_HOME/diary.avd/config.ini"
+          if [ ! -f "$ANDROID_AVD_HOME/diary.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s/diary.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/diary.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx diary
+          "$ANDROID_HOME/emulator/emulator" -avd diary -no-snapshot -no-window -no-audio -no-boot-anim -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          for i in {1..60}; do
+            kill -0 "$emulator_pid"
+            if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device'; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Build, test and check native exports
+        run: |
+          pip install openpyxl==3.1.5
+          android/gradlew -p native testDebugUnitTest assembleRelease
+          python3 native/verify.py
+          android/gradlew -p android :app:assembleRelease
+      - name: Test the in-place upgrade on Android 15
+        run: |
+          export TEST_PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storepass:env TEST_PASS -alias smoke -dname "CN=Disposable CI" -keyalg RSA -validity 2
+          for pair in android/app:v1 native:v2; do
+            "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$RUNNER_TEMP/test.p12" --ks-pass env:TEST_PASS --out "$RUNNER_TEMP/${pair#*:}.apk" "${pair%:*}/build/outputs/apk/release/"*unsigned.apk
+          done
+          timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          python3 native/upgrade.py "$RUNNER_TEMP/v1.apk" "$RUNNER_TEMP/v2.apk"
+      - name: Instrumentation on fresh disposable emulator data
+        if: always()
+        run: |
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          adb uninstall in.premangshu.spenddiary || true
+          android/gradlew -p native connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-evidence
+          path: |
+            native/build/evidence/*.png
+            native/build/reports/tests/
+            native/build/reports/androidTests/
+          retention-days: 5
