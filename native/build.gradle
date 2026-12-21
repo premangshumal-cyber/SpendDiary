@@ -12,11 +12,15 @@ apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 apply plugin: 'com.google.devtools.ksp'
 
+// Standalone installations have a separate signer and data sandbox.
+def standalone = providers.gradleProperty('standalone').orElse('false').get()
+if (!(standalone in ['true', 'false'])) throw new GradleException('Use -Pstandalone=true or false')
 android {
     namespace = 'diary.spend'
     compileSdk = 37
     defaultConfig {
-        applicationId = 'in.premangshu.spenddiary'
+        applicationId = standalone == 'true' ? 'in.premangshu.spenddiary.nativeapp' : 'in.premangshu.spenddiary'
+        manifestPlaceholders = [diaryLabel: standalone == 'true' ? 'SpendDiary 2' : 'SpendDiary']
         minSdk = 26
         targetSdk = 37
         versionCode = 2

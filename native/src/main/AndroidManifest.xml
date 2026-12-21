@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:allowBackup="false" android:dataExtractionRules="@xml/no_transfer" android:name="diary.DiaryApp" android:usesCleartextTraffic="false"
-        android:icon="@mipmap/ic_launcher" android:label="SpendDiary"
+        android:icon="@mipmap/ic_launcher" android:label="${diaryLabel}"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name="diary.MainActivity" android:exported="true"
             android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">

@@ -18,6 +18,9 @@ class Recovery(val reason: String) : Exception()
 object Legacy {
     @Suppress("DEPRECATION")
     fun isUpdate(context: Context): Boolean {
+        // Only the v1 package could contain a Capacitor diary. A separate
+        // installation uses explicit JSON restore and never probes WebView.
+        if (context.packageName != "in.premangshu.spenddiary") return false
         val info = context.packageManager.getPackageInfo(context.packageName,0)
         return info.lastUpdateTime != info.firstInstallTime ||
             File(context.applicationInfo.dataDir,"app_webview").exists()

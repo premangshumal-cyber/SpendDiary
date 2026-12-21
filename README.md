@@ -64,6 +64,8 @@ Use `npm run preview` to try the built app under /SpendDiary/. Offline registrat
 
 ## Native Android 2.0 candidate
 
+**SpendDiary 2** is the independent edition for a new signing identity. Build it with `android/gradlew -p native -Pstandalone=true assembleRelease`. It installs beside the old app. To transfer records, export the original diary as JSON and restore that file in SpendDiary 2. Follow the [standalone installation instructions](Android-Upgrade.md#standalone-installation).
+
 [Upgrade, recovery and signing](Android-Upgrade.md) · [Test results and performance measurements](Android-Checks.md)
 
 The Kotlin and Compose Android project lives in `native/`. It uses Room for expenses, drafts and settings and keeps file operations offline. With JDK 21 and the Android SDK set up, run `android/gradlew -p native assembleRelease` from the repository root. This produces an unsigned candidate. A disposable test signature cannot update an owner's installed app. Keep the original app and an off-device JSON backup.

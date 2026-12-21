@@ -6,7 +6,24 @@ This is a release candidate. The public site and installed phone diary are indep
 
 **Do not uninstall version 1 or clear its data.** An unsigned APK cannot install. A test APK uses a disposable certificate and belongs only on an isolated test phone or emulator. It cannot replace the owner's app. A wrong-certificate error is a reason to stop.
 
-## Protect the diary first
+## Standalone installation
+
+Use this path for **SpendDiary 2** if the original v1 signing key is unavailable. It installs separately with the application ID `in.premangshu.spenddiary.nativeapp`. Its own database starts empty. It never accesses the old app's WebView or the browser's data. There is no automatic sync.
+
+1. Keep the old installation. In the original app or website that holds your expenses, open **Summary → Backup & restore → Back up all expenses**. Save a new JSON file and keep a second private copy off the phone. Excel cannot be used for restore.
+2. Open the signed standalone file `SpendDiary-2.0.0.apk` on Android 8 or later and choose **Install**. At the first standalone install, stop if Android asks to replace your original SpendDiary. The two apps should have separate icons. The new label is **SpendDiary 2**.
+3. In **SpendDiary 2**, open **Summary → Backup & restore → Restore from file**, choose the JSON and check the expense count. Confirm **Restore missing entries**. Compare monthly totals, payment totals, oldest and newest entries. Close and reopen. Export another JSON to a new filename before making changes.
+4. If anything is missing, preserve both installations and both backups. Reimporting identical IDs skips them. Existing local edits with the same ID remain local. An old backup may bring back previously deleted entries. Avoid maintaining two active copies of the same diary.
+
+Standalone release 2.0.0 has version code 2. Its APK SHA-256 is `85000c263fb88af113fd3779f8d25c3284e96fe8bd2eb4ffdc7982a286148954`. The standalone certificate SHA-256 is `c131428d5225138d987f522a4f3ff8b374f58db6e8b0c1ddc635accd95ccdbc0`. These are public fingerprints. To make a later update, retain the standalone signing key privately, keep the same application ID and increment the version code.
+
+Build from the repository root using JDK 21 with `android/gradlew -p native -Pstandalone=true testDebugUnitTest lintRelease assembleRelease`. Gradle writes the unsigned standalone APK to the same release output directory as the default build. Verify the application ID before signing. The earlier original-key signing tool is only for the original application ID.
+
+## Original package upgrade
+
+The following in-place instructions apply only to the original package, `in.premangshu.spenddiary`, using its original key. Skip this section for a standalone install.
+
+### Protect the diary first
 
 1. In version 1 open **Summary → Backup & restore → Back up all expenses**. Save to a new file. Copy it to a second private location off the phone. JSON and Excel exports are unencrypted. Keep older copies too.
 2. Check that the JSON opens, has the correct count and contains both the oldest and newest expenses. Compare several month totals and all three payment totals. Keep a note of these privately. Excel cannot restore a diary.
