@@ -75,12 +75,17 @@ jobs:
           test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
           adb uninstall in.premangshu.spenddiary || true
           android/gradlew -p native connectedDebugAndroidTest
+      - name: Profile both release builds on isolated synthetic datasets
+        if: success()
+        run: |
+          python3 native/device_profile.py "$RUNNER_TEMP/v1.apk" "$RUNNER_TEMP/v2.apk"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: synthetic-evidence
           path: |
             native/build/evidence/*.png
+            native/build/evidence/*.txt
             native/build/reports/tests/
             native/build/reports/androidTests/
           retention-days: 5
