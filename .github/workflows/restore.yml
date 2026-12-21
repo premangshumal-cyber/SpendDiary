@@ -62,7 +62,7 @@ jobs:
           adb reverse tcp:9099 tcp:9099
           export JAVA_HOME="$JAVA_HOME_25_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          npx -y firebase-tools@16.0.1 emulators:exec --only auth,firestore --project demo-spenddiary 'JAVA_HOME="$JAVA_HOME_21_X64" android/gradlew -p native -Ptrial=true -Pcloud=true connectedDebugAndroidTest --console=plain'
+          npx -y firebase-tools@16.0.1 emulators:exec --only auth,firestore --project demo-spenddiary 'JAVA_HOME="$JAVA_HOME_21_X64" bash verification/reinstall.sh'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
