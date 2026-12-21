@@ -23,6 +23,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import diary.spend.R
 
@@ -68,18 +69,18 @@ internal class Privacy(private val host: FragmentActivity) {
     }
     fun changeShield(on: Boolean) {
         shield = on
-        prefs.edit().putBoolean("shield",on).apply()
+        prefs.edit { putBoolean("shield",on) }
         applyShield()
     }
     fun changeHidden(on: Boolean) {
         hidden = on
-        prefs.edit().putBoolean("hidden",on).apply()
+        prefs.edit { putBoolean("hidden",on) }
     }
     private fun accepted() {
         asking = false
         if (!enabled) {
             enabled = true
-            prefs.edit().putBoolean("lock",true).apply()
+            prefs.edit { putBoolean("lock",true) }
         }
         locked = false
         applyShield()
@@ -88,7 +89,7 @@ internal class Privacy(private val host: FragmentActivity) {
     fun disable() {
         if (locked) return
         enabled = false
-        prefs.edit().putBoolean("lock",false).apply()
+        prefs.edit { putBoolean("lock",false) }
         handler.removeCallbacks(timeout)
     }
     fun touch() {
