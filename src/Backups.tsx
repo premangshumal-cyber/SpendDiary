@@ -14,13 +14,14 @@ export function Backups({ close, done }: { close: () => void; done: (message: st
     setBusy(true)
     try {
       const entries = await allExpenses()
-      download(
+      const saved = await download(
         'SpendDiary_backup_' + localDate() + '.json',
         backupText(entries),
         'application/json',
       )
+      if (!saved) return
       await markReminder()
-      done('Backup download started')
+      done(import.meta.env.MODE === 'android' ? 'Backup saved' : 'Backup download started')
     } catch {
       setError('Backup failed. Check device storage and retry.')
     } finally {

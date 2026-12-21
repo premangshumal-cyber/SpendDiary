@@ -77,7 +77,8 @@ export function Summary({ today, month, all, move, back, seeAll, edit, notify, b
     if (!current || busy) return
     setBusy(true)
     try {
-      await exportMonth(month, current.rows)
+      const saved = await exportMonth(month, current.rows)
+      if (saved && import.meta.env.MODE === 'android') notify('Excel file saved')
     } catch {
       notify('Export failed. Please try again.')
     } finally {

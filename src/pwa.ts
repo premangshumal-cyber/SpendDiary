@@ -1,6 +1,6 @@
 // Only the tab where Reload was tapped may reload, even when several are open.
 export async function registerUpdates(offer: (apply: () => void) => void, failed: () => void) {
-  if (!import.meta.env.PROD) return
+  if (!import.meta.env.PROD || import.meta.env.MODE === 'android') return
   if (!('serviceWorker' in navigator)) return failed()
   const sw = navigator.serviceWorker
   const base = import.meta.env.BASE_URL

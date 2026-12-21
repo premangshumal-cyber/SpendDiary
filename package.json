@@ -13,9 +13,12 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run src",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "android:sync": "tsc --noEmit && vite build --mode android && cap sync android"
   },
   "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/ibm-plex-sans-devanagari": "^5.3.1",
     "dexie": "^4.4.7",
@@ -24,6 +27,7 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@capacitor/cli": "9.2.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",

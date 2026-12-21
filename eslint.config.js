@@ -7,6 +7,8 @@ export default defineConfig(
   {
     ignores: [
       'dist/**',
+      'dist-android/**',
+      'android/**',
       'node_modules/**',
       'test-results/**',
       'playwright-report/**',

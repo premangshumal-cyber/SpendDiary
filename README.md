@@ -61,3 +61,26 @@ Use `npm run preview` to try the built app under /SpendDiary/. Offline registrat
 - src/Entry.tsx, src/Sheet.tsx, src/Summary.tsx and src/ui.module.css implement the phone screens.
 - src/pwa.ts handles update consent. src/excel.worker.ts constructs the workbook. The app bundles IBM Plex Sans in three weights and uses the matching Devanagari font for the rupee glyph.
 - src/ledger.test.ts and tests/phone.spec.ts use synthetic records in isolated test contexts. No fixtures are loaded into the app.
+
+## Android APK
+
+The Android edition uses Capacitor with the same React interface, IndexedDB schema and offline Excel worker. Its application ID is `in.premangshu.spenddiary`. Use Android 8 or later with an up-to-date Android System WebView. The APK contains the app files, has no internet permission, and does not fetch updates from the website.
+
+The APK and browser keep separate databases. To move records, first use **Summary → Backup & restore → Back up all expenses** in the original app. Select that JSON file under **Restore from file** in the new app. Confirm the count and check your totals before removing the original app. Keep a separate backup off the phone. Android exports use the system document picker.
+
+Install updates over the existing app. Each update needs a higher versionCode and the same release signing key. Keep signing material outside the repository. Never commit the key, password, backups or generated APK.
+
+To reproduce an unsigned Android release, install JDK 21, Android SDK platform 37.0 and Build Tools 37.0.0, then set ANDROID_HOME and JAVA_HOME. From the repository root run the following commands.
+
+```sh
+npm ci
+npm run android:sync
+cd android
+./gradlew :app:assembleRelease
+```
+
+Sign the unsigned package in app/build/outputs/apk/release with Android Studio or apksigner. The Android checks workflow uses a disposable test certificate on a fresh emulator. It cannot sign or publish personal updates.
+
+### Reference palette
+
+The dominant colours sampled from the supplied WebP screenshots are blue `#1D40BB`, dark button `#14171F`, tile `#F3F5F7`, white page `#FFFFFF` and backdrop `#6A6F79`. Small regions such as text and thin bars use representative colours because the WebP files contain compression variations.

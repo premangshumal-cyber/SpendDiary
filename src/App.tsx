@@ -44,6 +44,27 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [screen, month])
+  useEffect(() => {
+    if (import.meta.env.MODE !== 'android') return
+    function back(event: Event) {
+      const dialogs = document.querySelectorAll('dialog[open]')
+      const dialog = dialogs[dialogs.length - 1]
+      if (dialog) {
+        event.preventDefault()
+        dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
+      } else if (screen !== 'new') {
+        event.preventDefault()
+        if (screen === 'edit') setScreen('list')
+        else if (screen === 'list') setScreen('summary')
+        else {
+          setMonth(undefined)
+          setScreen('new')
+        }
+      }
+    }
+    window.addEventListener('diaryback', back)
+    return () => window.removeEventListener('diaryback', back)
+  }, [screen])
   function saved(date: string) {
     setMonth(date.slice(0, 7) === currentMonth ? undefined : date.slice(0, 7))
     if (screen === 'edit') {

@@ -222,3 +222,20 @@ test('upgrades a v1 IndexedDB record without losing it', async ({ page }) => {
   await tap(page, 'See all', 'Edit', 'Save ₹43.21')
   await expect(page.getByText('Expense updated')).toBeVisible()
 })
+
+test('uses the sampled colours on all three phone screens', async ({ page }) => {
+  await start(page)
+  await tap(page, 'Food')
+  await expect(button(page, 'Food')).toHaveCSS('background-color', 'rgb(29, 64, 187)')
+  await expect(button(page, 'Travel')).toHaveCSS('background-color', 'rgb(243, 245, 247)')
+  await expect(button(page, 'Save ₹0')).toHaveCSS('background-color', 'rgb(20, 23, 31)')
+  await tap(page, 'Double-tap a category to add its type', 'Lunch')
+  await expect(button(page, 'Lunch')).toHaveCSS('background-color', 'rgb(29, 64, 187)')
+  expect(
+    await page
+      .getByRole('dialog')
+      .evaluate((el) => getComputedStyle(el, '::backdrop').backgroundColor),
+  ).toBe('rgb(106, 111, 121)')
+  await tap(page, 'Done', 'Summary')
+  await expect(page.locator('h1').locator('..')).toHaveCSS('background-color', 'rgb(29, 64, 187)')
+})

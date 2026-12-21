@@ -11,3 +11,12 @@ test-results/
 *.backup
 SpendDiary*.json
 .DS_Store
+dist-android/
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+keystore.properties
+android/local.properties
+android/app/google-services.json
