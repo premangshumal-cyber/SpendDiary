@@ -19,7 +19,34 @@ if (!(standalone in ['true', 'false'])) throw new GradleException('Use -Pstandal
 def trial = providers.gradleProperty('trial').orElse('false').get() == 'true'
 def linked = providers.gradleProperty('cloud').orElse('false').get() == 'true'
 if (standalone == 'true' && (trial || linked)) throw new GradleException('Separate standalone project')
-if (linked) apply plugin: 'com.google.gms.google-services'
+if (linked) {
+    // Validate the same root config the Google Services plugin will read.
+    // Do not print any client config or embed it in source control.
+    def config = file('google-services.json')
+    if (!config.isFile() || !fileTree('src').matching { include '**/google-services.json' }.isEmpty()) {
+        throw new GradleException('Use one private native/google-services.json for a linked build.')
+    }
+    def data = new groovy.json.JsonSlurper().parse(config)
+    def pkg = trial ? 'in.premangshu.spenddiary.trial' : 'in.premangshu.spenddiary'
+    def clients = data.client?.findAll { it.client_info?.android_client_info?.package_name == pkg }
+    if (clients?.size() != 1) throw new GradleException('Firebase Android package mismatch.')
+    def oauth = clients[0].oauth_client ?: []
+    def web = oauth.find { it.client_type == 3 }
+    if (!web?.client_id?.endsWith('.apps.googleusercontent.com')) {
+        throw new GradleException('Enable Google sign-in and refresh the Firebase Android config.')
+    }
+    if (!trial) {
+        def fingerprint = 'ccc1bfda2e681d51f897877d8fcd4caf18615e57'
+        def match = oauth.any {
+            it.client_type == 1 && it.android_info?.package_name == pkg &&
+                it.android_info?.certificate_hash?.replace(':','')?.equalsIgnoreCase(fingerprint)
+        }
+        if (!match || !data.project_info?.project_id || data.project_info.project_id.startsWith('demo-')) {
+            throw new GradleException('Expected the original SpendDiary release SHA-1 in the Android OAuth client. Refresh the config.')
+        }
+    }
+    apply plugin: 'com.google.gms.google-services'
+}
 android {
     namespace = 'diary.spend'
     compileSdk = 37

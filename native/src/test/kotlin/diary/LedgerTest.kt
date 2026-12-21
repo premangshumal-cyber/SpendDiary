@@ -130,11 +130,14 @@ class LedgerTest {
 @Config(sdk=[35])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class ReopenTest {
-    @Test fun schemaUpgradeAndRestart() {
+    @Test fun schemaUpgradeAndRestart() = upgradeFrom(1)
+    @Test fun installed210PreservesGuestDiaryAndDraftWhenOpeningAccount() = upgradeFrom(2)
+
+    private fun upgradeFrom(version: Int) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val file = context.getDatabasePath("diary.db")
         file.parentFile!!.mkdirs()
-        val schema = com.google.gson.JsonParser.parseString(File("schemas/diary.DiaryDb/1.json").readText())
+        val schema = com.google.gson.JsonParser.parseString(File("schemas/diary.DiaryDb/$version.json").readText())
             .asJsonObject["database"].asJsonObject
         android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file,null).use { db ->
             for (item in schema["entities"].asJsonArray) {
@@ -145,13 +148,39 @@ class ReopenTest {
             }
             db.execSQL("INSERT INTO Expense VALUES('old','2024-02-29','Food','',10,'Cash','চা',1,1)")
             db.execSQL("INSERT INTO Setting VALUES('cutover','indexeddb')")
-            db.version = 1
+            if (version == 2) {
+                db.execSQL("INSERT INTO Draft VALUES('new','draft-210',NULL,'Travel','Bus','0.01','Cash','₹',0,0)")
+                db.execSQL("INSERT INTO Setting VALUES('backupMonth','2026-11')")
+            }
+            db.version = version
         }
         fun open() = Room.databaseBuilder(context,DiaryDb::class.java,"diary.db").allowMainThreadQueries().build()
         val d = Draft(input="0.01",category="Travel",payment="Cash",note="₹")
         open().useTestDb {
             assertEquals("চা",it.ledger().find("old")?.note)
             assertEquals(3,it.openHelper.readableDatabase.version)
+            if (version == 2) {
+                val guest = Repository(it)
+                val expected = Expense("old","2024-02-29","Food","",10L,"Cash","চা",1L,1L)
+                assertTrue(guest.ready())
+                assertEquals(expected,it.ledger().find("old"))
+                assertEquals("2026-11",it.ledger().value("backupMonth"))
+                assertEquals(d.copy(id="draft-210",type="Bus"),guest.draft("new"))
+                assertTrue(it.ledger().pending().isEmpty())
+                val account = Room.databaseBuilder(context,DiaryDb::class.java,"synthetic-A.db")
+                    .allowMainThreadQueries().build()
+                try {
+                    val r = Repository(account,"synthetic-A")
+                    account.runInTransaction {
+                        r.cleanInstall()
+                        r.sync.put("complete","1")
+                        assertEquals(0,account.ledger().count())
+                        assertNull(r.draft("new"))
+                    }
+                } finally { account.close() }
+                assertEquals(expected,it.ledger().find("old"))
+                assertEquals(1,it.ledger().unclaimed())
+            }
             Repository(it).keep(d)
         }
         open().useTestDb {

@@ -165,7 +165,13 @@ fun Account(vm: DiaryModel, frozen: Boolean) {
                     check(result is CustomCredential && result.type==GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
                     val credential = GoogleAuthProvider.getCredential(GoogleIdTokenCredential.createFrom(result.data).idToken,null)
                     check(Cloud.uid==uid)
-                    if (action=="delete") {
+                    if (action=="verify") {
+                        // Reauthentication must never silently switch the active local diary.
+                        checkNotNull(user).reauthenticate(credential).await()
+                        Cloud.checkUser(checkNotNull(uid))
+                        user.getIdToken(true).await()
+                        vm.sync()
+                    } else if (action=="delete") {
                         checkNotNull(user).reauthenticate(credential).await()
                         Cloud.stop(host,checkNotNull(uid))
                         withContext(Dispatchers.IO+NonCancellable) {
@@ -183,6 +189,7 @@ fun Account(vm: DiaryModel, frozen: Boolean) {
             catch (_: GetCredentialException) { message="Check Google Play services and sign-in configuration." }
             catch (_: Exception) {
                 message=if (action=="delete") "Deletion incomplete. Reconfirm with this same account to resume."
+                    else if (action=="verify") "Choose the same Google account to resume sync. Your local records are safe."
                     else "Check your internet connection and Google account configuration. Try again."
             } finally { busy=false; confirm="" }
         }
@@ -234,6 +241,9 @@ fun Account(vm: DiaryModel, frozen: Boolean) {
                                 Action("Use cloud version") { vm.resolve(row,false) }
                                 Action(if (row.deleted) "Save local as a new expense" else "Use local version",true) { vm.resolve(row,true) }
                             }
+                        }
+                        if (status?.startsWith("Sync failed")==true) {
+                            Action("Verify this Google account") { act("verify") }
                         }
                         Action("Sync now") { vm.sync() }
                         Link("Backup & restore") { vm.panel(Panel.Backup) }

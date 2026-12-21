@@ -190,10 +190,23 @@ class DiaryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             }
             Result.success()
         } catch (e: CancellationException) { throw e }
+        catch (error: FirebaseFirestoreException) {
+            if (owner!=Cloud.uid || isStopped) return@withContext Result.success()
+            // Preserve the Room queue. Only transient transport errors should trigger rapid retries.
+            val reason = when (error.code) {
+                FirebaseFirestoreException.Code.UNAUTHENTICATED -> "Verify your Google account"
+                FirebaseFirestoreException.Code.PERMISSION_DENIED -> "Access denied. Check your account and sync permissions."
+                FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED -> "Cloud limit reached. Try again later."
+                FirebaseFirestoreException.Code.FAILED_PRECONDITION -> "Check the cloud configuration"
+                else -> null
+            }
+            log.put("status","Sync failed · Local changes kept. " + (reason ?: "Retry later."))
+            if (reason == null && runAttemptCount < 6) Result.retry() else Result.success()
+        }
         catch (_: Exception) {
             if (owner!=Cloud.uid || isStopped) Result.success()
             else {
-                log.put("status","Sync failed · Retry")
+                log.put("status","Sync failed · Local changes kept. Retry later.")
                 if (runAttemptCount<6) Result.retry() else Result.success()
             }
         }

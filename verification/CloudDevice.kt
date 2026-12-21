@@ -23,12 +23,15 @@ class CloudDevice {
         val auth = checkNotNull(Cloud.auth)
         auth.useEmulator("127.0.0.1",9099)
         Cloud.store.useEmulator("127.0.0.1",8080)
-        suspend fun login(tag: String): Repository {
+        fun credential(tag: String): com.google.firebase.auth.AuthCredential {
             val now = System.currentTimeMillis()/1000
             fun b(s: String) = Base64.encodeToString(s.toByteArray(),Base64.NO_WRAP or Base64.URL_SAFE or Base64.NO_PADDING)
             val header = b("""{"alg":"none","typ":"JWT"}""")
             val payload = b("""{"iss":"https://accounts.google.com","aud":"demo","sub":"$tag","email":"$tag@example.invalid","email_verified":true,"iat":$now,"exp":${now+3600}}""")
-            auth.signInWithCredential(GoogleAuthProvider.getCredential("$header.$payload.",null)).await()
+            return GoogleAuthProvider.getCredential("$header.$payload.",null)
+        }
+        suspend fun login(tag: String): Repository {
+            auth.signInWithCredential(credential(tag)).await()
             return app.diary(checkNotNull(auth.uid)).also { if (!it.ready()) it.cleanInstall() }
         }
         suspend fun runWorker(r: Repository) {
@@ -94,6 +97,10 @@ class CloudDevice {
         repeat(2) { runWorker(a) }
         check(dao.next("")==expected && a.summary("2026-12").total==37050L && a.summary("2026-11").total==1L)
         check(dao.find("never-sent")==null && dao.find("extra")==null)
+        val user = checkNotNull(auth.currentUser)
+        user.reauthenticate(credential("alpha")).await()
+        user.getIdToken(true).await()
+        check(auth.uid==a.uid && dao.next("")==expected)
         Cloud.erase(a,app.repository)
         check(dao.count()==0 && auth.currentUser==null)
     }

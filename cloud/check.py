@@ -49,6 +49,9 @@ def rules():
                 dict(id='wrong'),dict(note='x'*501),dict(paise='1'),dict(date='2026-13-32'),dict(date='2100-02-29'),dict(date='2026-04-31')]:
         send('A',write('A','bad',**bad),403)
     send('leap',write('leap','valid',date='2024-02-29'))
+    # A rejected mixed batch must not leave its valid first operation behind.
+    send('A',[write('A','atomic'),write('B','other')],403)
+    request('A',path+'/e_atomic',404)
     send('A',write('A','first',3),403)
     send('A',write('A','first',2))
     send('A',write('A','first',2),403)
@@ -88,7 +91,17 @@ def restore():
         docs=[d['document'] for d in page if 'document' in d]
         for doc in docs:
             assert doc['name'] not in seen
-            seen[doc['name']]=int(doc['fields']['paise']['integerValue'])
+            fields=doc['fields']
+            key=fields['id']['stringValue']
+            assert doc['name']==ROOT+'/users/large/expenses/e_'+key
+            expected=write('large',key,paise=int(key)+1)['update']['fields']
+            for field,encoded in expected.items():
+                if field=='op':
+                    assert str(uuid.UUID(fields[field]['stringValue']))==fields[field]['stringValue']
+                else:
+                    kind,content=next(iter(encoded.items()))
+                    assert fields[field][kind]==(str(content) if kind=='integerValue' else content)
+            seen[doc['name']]=int(fields['paise']['integerValue'])
         if len(docs)<128:break
         last=docs[-1]
         query['startAt']={'before':False,'values':[last['fields']['changed'],{'referenceValue':last['name']}]}
