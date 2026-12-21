@@ -3,7 +3,7 @@ package diary
 import android.content.Context
 import androidx.paging.PagingSource
 import androidx.room.*
-import kotlinx.coroutines.flow.Flow
+
 
 @Entity
 data class Setting(@PrimaryKey val name: String, val value: String)
@@ -16,6 +16,14 @@ private const val ORDERED = "SELECT * FROM Expense WHERE $RANGE ORDER BY date DE
 
 @Dao
 interface Ledger {
+    @Insert(onConflict = OnConflictStrategy.REPLACE) fun store(draft: Draft)
+    @Query("SELECT * FROM Draft WHERE slot=:slot") fun draft(slot: String): Draft?
+    @Query("DELETE FROM Draft WHERE slot=:slot") fun clear(slot: String)
+    @Query("SELECT MAX(date) FROM Expense") fun latest(): String?
+    @Query("""SELECT * FROM Expense WHERE date BETWEEN :month || '-01' AND :month || '-31'
+           AND (date < :d OR (date=:d AND (created < :t OR (created=:t AND id < :id))))
+           ORDER BY date DESC, created DESC, id DESC LIMIT 256""")
+    fun after(month: String,d: String,t: Long,id: String): List<Expense>
     @Query("SELECT * FROM Expense WHERE id=:id") fun find(id: String): Expense?
     @Insert fun add(row: Expense)
     @Update fun update(row: Expense): Int
@@ -46,7 +54,8 @@ interface Ledger {
     fun merge()
 }
 
-@Database(entities = [Expense::class, Setting::class, Staged::class], version = 1, exportSchema = true)
+@Database(entities = [Expense::class, Setting::class, Staged::class, Draft::class], version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)], exportSchema = true)
 abstract class DiaryDb : RoomDatabase() {
     abstract fun ledger(): Ledger
     companion object {

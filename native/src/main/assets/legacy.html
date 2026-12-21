@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'; frame-src 'none'">
+<script>
+'use strict'
+let db, expected, last, count = 0, reminder = null, result = null
+const fail = reason => { if (db) db.close(); result = {error:reason} }
+function page() {
+  result = null
+  try {
+    const tx = db.transaction(['expenses'],'readonly')
+    tx.onabort = () => fail('read')
+    const store = tx.objectStore('expenses')
+    const q = store.getAll(last === undefined ? null : IDBKeyRange.lowerBound(last,true), 96)
+    q.onsuccess = () => {
+      try {
+        const rows = q.result
+        for (const e of rows) {
+          if (db.version === 10) {
+            if (e.type == null) e.type = ''
+            if (e.note == null) e.note = ''
+            if (e.updated == null) e.updated = e.created
+          }
+          if (typeof e.id !== 'string' || !Number.isSafeInteger(e.paise) ||
+              !Number.isSafeInteger(e.created) || !Number.isSafeInteger(e.updated) ||
+              typeof e.note !== 'string' || e.note.length > 500 ||
+              typeof e.type !== 'string' || e.type.length > 60) return fail('invalid')
+          last = e.id
+        }
+        count += rows.length
+        if (count > expected || (!rows.length && count !== expected)) return fail('count')
+        if (count === expected) db.close()
+        result = {rows,expected,reminder,done:count === expected}
+      } catch (_) { fail('invalid') }
+    }
+  } catch (_) { fail('read') }
+}
+async function start() {
+  if (location.origin !== 'https://localhost') return fail('origin')
+  try {
+    if (!indexedDB.databases) return fail('unsupported')
+    const info = (await indexedDB.databases()).find(d => d.name === 'SpendDiary')
+    if (!info) return fail('absent')
+    if (![10,20].includes(info.version)) return fail('version')
+    const q = indexedDB.open('SpendDiary')
+    q.onupgradeneeded = () => q.transaction.abort()
+    q.onerror = () => fail('read')
+    q.onblocked = () => fail('blocked')
+    q.onsuccess = () => {
+      db = q.result
+      db.onversionchange = () => fail('changed')
+      try {
+        if (db.version !== info.version) return fail('changed')
+        const tx = db.transaction(db.version === 20 ? ['expenses','settings'] : ['expenses'],'readonly')
+        tx.onabort = () => fail('read')
+        const store = tx.objectStore('expenses')
+        if (store.keyPath !== 'id') return fail('schema')
+        const n = store.count()
+        const setting = db.version === 20 && tx.objectStore('settings').get('backupMonth')
+        tx.oncomplete = () => {
+          expected = n.result
+          if (setting && setting.result) {
+            reminder = setting.result.value
+            if (typeof reminder !== 'string') return fail('setting')
+          }
+          page()
+        }
+      } catch (_) { fail('schema') }
+    }
+  } catch (_) { fail('read') }
+}
+start()
+</script>
