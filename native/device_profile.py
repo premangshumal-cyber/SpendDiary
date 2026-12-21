@@ -38,14 +38,27 @@ def labels():
 
 def wait(label, tap=False):
     deadline = time.monotonic() + 120
+    scrolls = 0
     while time.monotonic() < deadline:
         nodes = labels()
+        # DocumentsUI exposes a separate Preview button before the file row.
+        # Always choose the exact row, even in the grid layout.
+        if label in nodes:
+            if tap:
+                shell('input', 'tap', *nodes[label])
+            return nodes
+        if label.endswith('.json'):
+            continue
         for text, point in nodes.items():
             if label in text:
                 if tap:
                     shell('input', 'tap', *point)
                 return nodes
-    raise AssertionError((label, list(nodes)[:20]))
+        if (label in ('See all', 'Backup & restore') and 'Previous month' in nodes
+                and scrolls < 3):
+            shell('input', 'swipe', 380, 1410, 380, 930, 350)
+            scrolls += 1
+    raise AssertionError((label, list(nodes)[:30]))
 
 
 def click(*names):
@@ -128,15 +141,24 @@ def main():
             adb('emu','avd','name').decode().splitlines()[0].strip() != 'diary'):
         raise RuntimeError('Requires the disposable GitHub-hosted diary emulator')
     day = date.fromisoformat(shell('date','+%F'))
-    for v, activity, target in [('v1','.MainActivity',sys.argv[1]),('v2','diary.MainActivity',sys.argv[2])]:
+    failures = []
+    for v, activity, target in [('v2','diary.MainActivity',sys.argv[2]),('v1','.MainActivity',sys.argv[1])]:
         # The upgrade trial has finished. Every scale trial starts separately.
         if APP in shell('pm','list','packages',APP):
             adb('uninstall',APP)
         adb('install',target)
         for n in [0,10000,100000]:
-            if n:
-                seed(v,n,day)
-            profile(v,activity,n)
+            try:
+                if n:
+                    seed(v,n,day)
+                profile(v,activity,n)
+            except Exception as error:
+                failures.append((v,n,str(error)))
+                print('Profile failed',failures[-1],flush=True)
+                (OUT / f'{v}-{n}-failed.png').write_bytes(adb('exec-out','screencap','-p'))
+                break
+    if failures:
+        raise AssertionError(failures)
 
 
 if __name__ == '__main__':
