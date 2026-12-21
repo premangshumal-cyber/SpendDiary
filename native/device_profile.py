@@ -24,9 +24,20 @@ def shell(*args):
 
 
 def labels():
-    if 'dumped' not in shell('uiautomator', 'dump', '/sdcard/diag.xml').lower():
-        return {}
-    tree = ET.fromstring(shell('cat', '/sdcard/diag.xml'))
+    # Accessibility inspection is read-only. On a contended emulator Android
+    # can evict the inspector (exit 137). Never retry input, save or restore.
+    for attempt in range(4):
+        try:
+            result = shell('uiautomator', 'dump', '/sdcard/diag.xml')
+            if 'dumped' not in result.lower():
+                return {}
+            tree = ET.fromstring(shell('cat', '/sdcard/diag.xml'))
+            break
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 137 or attempt == 3:
+                raise
+            print('Android evicted UI inspector, retrying read',flush=True)
+            time.sleep(2 + attempt)
     positions = {}
     for e in tree.iter('node'):
         label = e.get('text') or e.get('content-desc') or ''
@@ -142,7 +153,7 @@ def main():
         raise RuntimeError('Requires the disposable GitHub-hosted diary emulator')
     day = date.fromisoformat(shell('date','+%F'))
     failures = []
-    for v, activity, target in [('v2','diary.MainActivity',sys.argv[2]),('v1','.MainActivity',sys.argv[1])]:
+    for v, activity, target in [('v1','.MainActivity',sys.argv[1]),('v2','diary.MainActivity',sys.argv[2])]:
         # The upgrade trial has finished. Every scale trial starts separately.
         if APP in shell('pm','list','packages',APP):
             adb('uninstall',APP)

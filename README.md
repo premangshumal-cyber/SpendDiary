@@ -62,11 +62,19 @@ Use `npm run preview` to try the built app under /SpendDiary/. Offline registrat
 - src/pwa.ts handles update consent. src/excel.worker.ts constructs the workbook. The app bundles IBM Plex Sans in three weights and uses the matching Devanagari font for the rupee glyph.
 - src/ledger.test.ts and tests/phone.spec.ts use synthetic records in isolated test contexts. No fixtures are loaded into the app.
 
-## Android APK
+## Native Android 2.0 candidate
 
-The Android edition uses Capacitor with the same React interface, IndexedDB schema and offline Excel worker. Its application ID is `in.premangshu.spenddiary`. Use Android 8 or later with an up-to-date Android System WebView. The APK contains the app files, has no internet permission, and does not fetch updates from the website.
+[Upgrade, recovery and signing](Android-Upgrade.md) · [Test results and performance measurements](Android-Checks.md)
 
-The APK and browser keep separate databases. To move records, first use **Summary → Backup & restore → Back up all expenses** in the original app. Select that JSON file under **Restore from file** in the new app. Confirm the count and check your totals before removing the original app. Keep a separate backup off the phone. Android exports use the system document picker.
+The Kotlin and Compose Android project lives in `native/`. It uses Room for expenses, drafts and settings and keeps file operations offline. With JDK 21 and the Android SDK set up, run `android/gradlew -p native assembleRelease` from the repository root. This produces an unsigned candidate. A disposable test signature cannot update an owner's installed app. Keep the original app and an off-device JSON backup.
+
+The web application above and its Pages deployment stay independent.
+
+## Legacy Android 1.0 for migration testing
+
+The version 1 Android edition uses Capacitor with the same React interface, IndexedDB schema and offline Excel worker. Its application ID is `in.premangshu.spenddiary`. Use Android 8 or later with an up-to-date Android System WebView. The APK contains the app files, has no internet permission, and does not fetch updates from the website.
+
+The APK and browser keep separate databases. To move records, first use **Summary → Backup & restore → Back up all expenses** in the original app. Select that JSON file under **Restore from file** in the new app. Confirm the count and check your totals. Keep the original installation intact. Keep a separate backup off the phone. Android exports use the system document picker.
 
 Install updates over the existing app. Each update needs a higher versionCode and the same release signing key. Keep signing material outside the repository. Never commit the key, password, backups or generated APK.
 
@@ -74,7 +82,7 @@ To reproduce an unsigned Android release, install JDK 21, Android SDK platform 3
 
 ```sh
 npm ci
-npm run android:sync
+CAP_TELEMETRY_DISABLED=1 npm run android:sync
 cd android
 ./gradlew :app:assembleRelease
 ```

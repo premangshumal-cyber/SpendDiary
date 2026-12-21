@@ -46,7 +46,7 @@ jobs:
             printf 'avd.ini.encoding=UTF-8\npath=%s/diary.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/diary.ini"
           fi
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx diary
-          "$ANDROID_HOME/emulator/emulator" -avd diary -no-snapshot -no-window -no-audio -no-boot-anim -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd diary -memory 4096 -no-snapshot -no-window -no-audio -no-boot-anim -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator_pid=$!
           for i in {1..60}; do
             kill -0 "$emulator_pid"
@@ -78,6 +78,7 @@ jobs:
       - name: Profile both release builds on isolated synthetic datasets
         if: success()
         run: |
+          android/gradlew -p native --stop
           python3 native/device_profile.py "$RUNNER_TEMP/v1.apk" "$RUNNER_TEMP/v2.apk"
       - uses: actions/upload-artifact@v4
         if: always()
