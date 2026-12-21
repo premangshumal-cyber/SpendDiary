@@ -58,30 +58,8 @@ class DiaryModel(private val app: Application, private val saved: SavedStateHand
     val guest = (app as DiaryApp).repository
     suspend fun transfer() = withContext(Dispatchers.IO) {
         val uid = checkNotNull(owner)
-        val from = guest.db.ledger()
-        check(dao.value("complete")!=null && guest.ready())
-        // Claim before copy, so a crash cannot offer the same guest entry
-        // to a second UID. Interrupted claims resume only under their owner.
-        while (true) {
-            Cloud.checkUser(uid)
-            val batch = from.claims(uid).ifEmpty {
-                guest.db.runInTransaction(java.util.concurrent.Callable {
-                    from.guests().also { rows ->
-                        rows.forEach { from.put(Setting("claimed/"+it.id,uid)) }
-                    }
-                })
-            }
-            if (batch.isEmpty()) break
-            repo.db.runInTransaction {
-                for (row in batch) {
-                    if (repo.sync.import(row)==Import.Conflict) repo.sync.put("skipped","1")
-                }
-            }
-            guest.db.runInTransaction {
-                batch.forEach { from.put(Setting("claimed/"+it.id,"done/")) }
-            }
-        }
-        repo.sync.put("import","done")
+        Cloud.checkUser(uid)
+        repo.copyClaims(guest)
         sync()
     }
     private val writes = Mutex()
@@ -151,7 +129,7 @@ class DiaryModel(private val app: Application, private val saved: SavedStateHand
                     else { repo.cleanInstall(); false }
                 }
                 if (updated) Legacy.migrate(app,repo)
-                if (owner!=null) foreground()
+
                 val month = saved.get<String>("month") ?: s.current
                 val prior = saved.get<String>("route")
                 val data = withContext(Dispatchers.IO) {

@@ -24,11 +24,24 @@ jobs:
           pip install openpyxl==3.1.5
       - run: android/gradlew -p native testDebugUnitTest lintRelease assembleRelease bundleRelease --continue --console=plain
       - run: python3 native/verify.py
-      - run: android/gradlew -p native -Ptrial=true assembleDebug
+      - run: |
+          python3 cloud/evidence.py
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          apk=$(find native/build/outputs/apk/release -name '*unsigned.apk')
+          "$tools/aapt" dump badging "$apk" | head -1
+          "$tools/aapt" dump permissions "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          unzip -tq native/build/outputs/bundle/release/*.aab
+          android/gradlew -p native -Ptrial=true assembleDebug
+          mkdir trial
+          cp native/build/outputs/apk/debug/*.apk trial/SpendDiary-v2.2.0-TEST.apk
+          "$tools/aapt" dump badging trial/*.apk | grep -F "package: name='in.premangshu.spenddiary.trial'"
+          "$tools/apksigner" verify --verbose --print-certs trial/*.apk
+          (cd trial && sha256sum *.apk | tee SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: SpendDiary-2.2.0-TEST-guest-only
-          path: native/build/outputs/apk/debug/*.apk
+          path: trial/
           retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
@@ -39,6 +52,10 @@ jobs:
             native/build/evidence/*.csv
             native/schemas/
           retention-days: 5
+      - name: Audit Android runtime dependencies
+        run: |
+          android/gradlew -p native -q runtimeInventory > "$RUNNER_TEMP/modules"
+          python3 cloud/audit.py "$RUNNER_TEMP/modules"
   browser:
     runs-on: ubuntu-24.04
     steps:
@@ -49,6 +66,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Check tracked files for private keys and credentials
+        run: |
+          if git ls-files | grep -Ei '(google-services.json|[.](jks|p12|keystore|pem|pfx)|service-account[^/]*[.]json)$'; then exit 1; fi
+          ! git grep -IlE -- '-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|AIza[0-9A-Za-z_-]{35}|ghp_[a-zA-Z0-9]{36}' || exit 1
       - run: npm ci
       - run: npm run lint && npm test && npm run build
       - run: npx playwright install --with-deps chromium --only-shell

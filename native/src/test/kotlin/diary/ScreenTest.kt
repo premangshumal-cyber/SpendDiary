@@ -35,6 +35,15 @@ class ScreenTest {
         File(dir,"$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG,100,it) }
     }
 
+    @Test fun accountDismissalKeepsDraft() {
+        waitLabel("New expense")
+        click("5")
+        rule.onNodeWithContentDescription("Diary account").performClick()
+        waitLabel("Sign in with Google")
+        click("Continue without signing in")
+        waitLabel("Save ₹5")
+    }
+
     @Test fun resumeAndSaveOnlyOnce() {
         waitLabel("New expense")
         val model = ViewModelProvider(rule.activity)[DiaryModel::class.java]

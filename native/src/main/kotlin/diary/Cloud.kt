@@ -50,7 +50,7 @@ object Cloud {
         }
     }
 
-    suspend fun erase(repo: Repository) {
+    suspend fun erase(repo: Repository, guest: Repository) {
         val owner = checkNotNull(repo.uid)
         checkUser(owner)
         val user = checkNotNull(auth?.currentUser)
@@ -70,6 +70,7 @@ object Cloud {
             store.runBatch { batch -> page.documents.forEach { batch.delete(it.reference) } }.await()
         }
         checkUser(owner)
+        guest.db.ledger().forgetClaims(owner)
         repo.sync.wipe()
         user.delete().await()
     }
@@ -171,14 +172,22 @@ class DiaryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             }
             var sent = false
             while (true) {
-                val batch = dao.pending()
-                if (batch.isEmpty()) break
-                Cloud.gate.withLock { active(); upload(batch) }
+                val empty = Cloud.gate.withLock {
+                    active()
+                    val batch = dao.pending()
+                    if (batch.isNotEmpty()) upload(batch)
+                    batch.isEmpty()
+                }
+                if (empty) break
                 sent = true
             }
             if (sent) Cloud.gate.withLock { active(); pull() }
-            log.put("last",System.currentTimeMillis().toString())
-            log.put("status","All changes synced")
+            repo.db.runInTransaction {
+                if (dao.remaining()==0) {
+                    log.put("last",System.currentTimeMillis().toString())
+                    log.put("status","All changes synced")
+                } else log.put("status","Saved on this device")
+            }
             Result.success()
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) {

@@ -5,6 +5,9 @@ import androidx.paging.PagingSource
 import androidx.room.*
 
 
+@Entity(primaryKeys=["id"],indices=[Index("owner")])
+data class Consent(val owner: String, @Embedded val original: Expense)
+
 @Entity
 data class Setting(@PrimaryKey val name: String, val value: String)
 
@@ -58,6 +61,7 @@ interface Ledger {
     fun pending(): List<Replica>
     @Query("SELECT COUNT(*) FROM Replica WHERE op != ''")
     fun outstanding(): kotlinx.coroutines.flow.Flow<Int>
+    @Query("SELECT COUNT(*) FROM Replica WHERE op != ''") fun remaining(): Int
     @Query("SELECT * FROM Replica WHERE conflict=1 LIMIT 1")
     fun conflict(): kotlinx.coroutines.flow.Flow<Replica?>
     @Query("SELECT value FROM Setting WHERE name=:key")
@@ -66,17 +70,23 @@ interface Ledger {
     fun staging(after: String): List<Staged>
     @Query("SELECT COUNT(*) FROM Expense e WHERE NOT EXISTS (SELECT 1 FROM Setting WHERE name='claimed/' || e.id)")
     fun unclaimed(): Int
-    @Query("SELECT * FROM Expense e WHERE NOT EXISTS (SELECT 1 FROM Setting WHERE name='claimed/' || e.id) ORDER BY id LIMIT 128")
-    fun guests(): List<Expense>
-    @Query("SELECT e.* FROM Expense e JOIN Setting s ON s.name='claimed/' || e.id WHERE s.value=:uid LIMIT 128")
-    fun claims(uid: String): List<Expense>
+    @Query("""INSERT INTO Consent(owner,id,date,category,type,paise,payment,note,created,updated)
+        SELECT :uid,id,date,category,type,paise,payment,note,created,updated FROM Expense e
+        WHERE NOT EXISTS (SELECT 1 FROM Setting WHERE name='claimed/' || e.id)""")
+    fun capture(uid: String)
+    @Query("INSERT OR IGNORE INTO Setting(name,value) SELECT 'claimed/' || id,'yes' FROM Consent WHERE owner=:uid")
+    fun reserve(uid: String)
+    @Query("SELECT * FROM Consent WHERE owner=:uid ORDER BY id LIMIT 128")
+    fun claims(uid: String): List<Consent>
+    @Delete fun finishClaims(rows: List<Consent>)
+    @Query("DELETE FROM Consent WHERE owner=:uid") fun forgetClaims(uid: String)
     @Query("DELETE FROM Expense") fun wipeExpenses()
     @Query("DELETE FROM Replica") fun wipeReplicas()
     @Query("DELETE FROM Draft") fun wipeDrafts()
     @Query("DELETE FROM Setting") fun wipeSettings()
 }
 
-@Database(entities = [Expense::class, Setting::class, Staged::class, Draft::class, Replica::class], version = 3,
+@Database(entities = [Expense::class, Setting::class, Staged::class, Draft::class, Replica::class, Consent::class], version = 3,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)], exportSchema = true)
 abstract class DiaryDb : RoomDatabase() {
     abstract fun ledger(): Ledger

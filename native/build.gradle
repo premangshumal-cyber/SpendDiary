@@ -88,3 +88,12 @@ dependencies {
     androidTestImplementation 'androidx.test:runner:1.7.0'
     debugImplementation 'androidx.compose.ui:ui-test-manifest'
 }
+
+tasks.register('runtimeInventory') {
+    doLast {
+        configurations.releaseRuntimeClasspath.incoming.resolutionResult.allComponents.each { component ->
+            def m = component.moduleVersion
+            if (m && m.group && m.version) println "MAVEN ${m.group}:${m.name} ${m.version}"
+        }
+    }
+}

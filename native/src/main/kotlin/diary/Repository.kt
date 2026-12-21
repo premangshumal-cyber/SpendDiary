@@ -20,6 +20,26 @@ class Repository(val db: DiaryDb, val uid: String? = null) {
     }
     private val dao = db.ledger()
     private fun <T> atomic(work: () -> T): T = db.runInTransaction(Callable { work() })
+    fun claim(owner: String) = atomic {
+        check(uid==null && ready())
+        dao.capture(owner)
+        dao.reserve(owner)
+    }
+    fun copyClaims(guest: Repository) {
+        val owner = checkNotNull(uid)
+        check(guest.uid==null && guest.ready() && dao.value("complete")!=null)
+        while (true) {
+            val batch = guest.dao.claims(owner)
+            if (batch.isEmpty()) break
+            atomic {
+                for (entry in batch) {
+                    if (sync.import(entry.original)==Import.Conflict) sync.put("skipped","1")
+                }
+            }
+            guest.dao.finishClaims(batch)
+        }
+        sync.put("import","done")
+    }
     private fun mark(value: String = YearMonth.now().toString()) = dao.put(Setting("backupMonth",value))
     private fun startReminder() { if (dao.value("backupMonth") == null) mark() }
     fun defer() = mark()

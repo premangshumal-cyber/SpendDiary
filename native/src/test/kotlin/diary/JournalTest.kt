@@ -71,4 +71,30 @@ class JournalTest {
             assertTrue(it.ledger().pending().isEmpty())
         }
     }
+
+    @Test fun consentIsAnExactSnapshotAcrossProcessDeath() {
+        open("guest").useTestDb {
+            val g = Repository(it)
+            g.cleanInstall()
+            g.save(draft,day,100)
+            assertTrue(it.ledger().claims("A").isEmpty())
+            assertEquals(1,it.ledger().unclaimed())
+            g.claim("A")
+            g.save(draft.copy(id="later"),day,110)
+            assertEquals(1,it.ledger().unclaimed())
+            assertTrue(it.ledger().claims("B").isEmpty())
+        }
+        open("guest").useTestDb { guest ->
+            open("account").useTestDb { account ->
+                val r = Repository(account,"A")
+                r.cleanInstall()
+                r.sync.put("complete","1")
+                repeat(2) { r.copyClaims(Repository(guest)) }
+                assertEquals(1,account.ledger().count())
+                assertEquals(1,account.ledger().remaining())
+                assertEquals(2,guest.ledger().count())
+                assertNull(account.ledger().find("later"))
+            }
+        }
+    }
 }

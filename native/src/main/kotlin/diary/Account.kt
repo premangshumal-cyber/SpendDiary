@@ -13,7 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.credentials.*
@@ -81,7 +81,7 @@ fun ImportPrompt(vm: DiaryModel, state: State) {
     val count by produceState(0,vm,decision) {
         value = withContext(Dispatchers.IO) {
             val dao = vm.guest.db.ledger()
-            dao.unclaimed()+dao.claims(checkNotNull(vm.owner)).size
+            if (dao.claims(checkNotNull(vm.owner)).isNotEmpty()) -1 else dao.unclaimed()
         }
     }
     val scope = rememberCoroutineScope()
@@ -89,7 +89,7 @@ fun ImportPrompt(vm: DiaryModel, state: State) {
     fun decide(value: String) {
         scope.launch(Dispatchers.IO) { vm.repo.sync.put("import",value) }
     }
-    if (decision=="copy") {
+    if (count<0 || decision=="copy") {
         LaunchedEffect(error) {
             if (!error) try { vm.transfer() }
             catch (e: CancellationException) { throw e }
@@ -102,7 +102,15 @@ fun ImportPrompt(vm: DiaryModel, state: State) {
         else Sheet("Copying guest expenses",{}) { LinearProgressIndicator() }
     } else if (count>0) Sheet("Import guest expenses?", { decide("separate") }) {
         Label("Copy $count guest expenses to ${Cloud.auth?.currentUser?.email}? The originals stay on this phone. Existing or deleted IDs will be skipped.")
-        Action("Import into this account") { decide("copy") }
+        Action("Import into this account") {
+            scope.launch(Dispatchers.IO) {
+                val uid = checkNotNull(vm.owner)
+                if (Cloud.uid==uid) {
+                    vm.guest.claim(uid)
+                    vm.repo.sync.put("import","copy")
+                }
+            }
+        }
         Link("Keep separate") { decide("separate") }
     }
 }
@@ -113,7 +121,7 @@ private fun Expense?.describe() = this?.let {
 
 @Composable
 fun Account(vm: DiaryModel, frozen: Boolean) {
-    val host = LocalContext.current as MainActivity
+    val host = LocalActivity.current as MainActivity
     val user = Cloud.auth?.currentUser
     val scope = rememberCoroutineScope()
     val uid = vm.owner
@@ -155,7 +163,7 @@ fun Account(vm: DiaryModel, frozen: Boolean) {
                         checkNotNull(user).reauthenticate(credential).await()
                         Cloud.stop(host,checkNotNull(uid))
                         withContext(Dispatchers.IO+NonCancellable) {
-                            Cloud.gate.withLock { Cloud.erase(vm.repo) }
+                            Cloud.gate.withLock { Cloud.erase(vm.repo,vm.guest) }
                             runCatching { manager.clearCredentialState(ClearCredentialStateRequest()) }
                         }
                     } else {
