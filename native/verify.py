@@ -20,3 +20,28 @@ for name, total in [('2024-02', .30), ('2026-12', 12350)]:
         assert details['D2'].value == 250 and details['D3'].value == 120
     print(name, 'verified')
 assert len(json.loads((root / 'all.json').read_bytes())['entries']) == 14
+
+# Stream the sheet from ArchiveTest and check row order, Unicode notes, numeric
+# amounts and both totals independently of the app's own parser and SQL.
+template = json.loads((Path(__file__).parent / 'src/test/resources/summary-v1.json').read_text())['entries']
+expected_order = sorted(range(100000),
+                        key=lambda i: (template[i % 8]['date'], i), reverse=True)
+book = load_workbook(root / 'stress.xlsx', read_only=True, data_only=False)
+try:
+    assert book.sheetnames == ['Expenses', 'Monthly totals']
+    rows = book.worksheets[0].iter_rows()
+    assert [cell.value for cell in next(rows)] == ['Date', 'Category', 'Type', 'Amount', 'Paid by', 'Note']
+    paise = 0
+    for i, cells in zip(expected_order, rows, strict=True):
+        record = template[i % 8]
+        values = [cell.value for cell in cells]
+        assert values == [record['date'], record['category'], record['type'], record['paise'] / 100,
+                          record['payment'], f'চা ₹ {i}']
+        assert cells[3].data_type == 'n' and cells[3].number_format == '#,##0.00'
+        paise += round(values[3] * 100)
+    totals = book.worksheets[1]
+    assert paise == 1235000 * 12500
+    assert totals['B10'].value == totals['E10'].value == paise / 100
+    print('100,000 expenses verified in order. Both totals match', paise, 'paise.')
+finally:
+    book.close()

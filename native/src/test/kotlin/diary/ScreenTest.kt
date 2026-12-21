@@ -35,6 +35,41 @@ class ScreenTest {
         File(dir,"$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG,100,it) }
     }
 
+    @Test fun resumeAndSaveOnlyOnce() {
+        waitLabel("New expense")
+        val model = ViewModelProvider(rule.activity)[DiaryModel::class.java]
+        click("7","Food","Double-tap a category to add its type")
+        waitLabel("Lunch")
+        rule.onNodeWithContentDescription("Or type your own").performTextInput("Tea stall")
+        click("Done")
+        waitLabel("Food › Tea stall")
+        click("Food › Tea stall","Skip, keep just Food","Cash")
+        rule.onNodeWithText("Double-tap a category to add its type").assertExists()
+        rule.onNodeWithContentDescription("Add a note").performTextInput("Station")
+        val scenario = rule.activityRule.scenario
+        scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        scenario.recreate()
+        waitLabel("Save ₹7")
+        rule.onNodeWithText("Station").assertExists()
+        rule.runOnIdle {
+            val prior = model.state.value
+            model.export(null, false)
+            model.export(null, true)
+            model.read(null)
+            Assert.assertEquals(prior, model.state.value)
+            model.save()
+            model.save()
+        }
+        waitLabel("Save ₹0")
+        click("Summary")
+        waitLabel("Food")
+        rule.onAllNodesWithText("₹7").assertCountEquals(4)
+        click("See all")
+        waitLabel("Station")
+        rule.onAllNodesWithText("Edit").assertCountEquals(1)
+    }
+
     @Test fun referenceSummary() {
         waitLabel("New expense")
         val model = ViewModelProvider(rule.activity)[DiaryModel::class.java]
