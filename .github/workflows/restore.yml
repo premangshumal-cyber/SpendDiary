@@ -60,7 +60,9 @@ jobs:
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 26
           adb reverse tcp:8080 tcp:8080
           adb reverse tcp:9099 tcp:9099
-          npx -y firebase-tools@16.0.1 emulators:exec --only auth,firestore --project demo-spenddiary 'android/gradlew -p native -Ptrial=true -Pcloud=true connectedDebugAndroidTest --console=plain'
+          export JAVA_HOME="$JAVA_HOME_25_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          npx -y firebase-tools@16.0.1 emulators:exec --only auth,firestore --project demo-spenddiary 'JAVA_HOME="$JAVA_HOME_21_X64" android/gradlew -p native -Ptrial=true -Pcloud=true connectedDebugAndroidTest --console=plain'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

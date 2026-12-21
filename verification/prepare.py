@@ -14,3 +14,13 @@ shutil.copy('verification/CloudDevice.kt','native/src/androidTest/kotlin/diary/'
 conf=json.loads(Path('firebase.json').read_text())
 conf['emulators']['auth']={'host':'127.0.0.1','port':9099}
 Path('firebase.json').write_text(json.dumps(conf))
+# Only the disposable debug APK needs HTTP to the forwarded emulator ports.
+debug=Path('native/src/debug')
+(debug/'res/xml').mkdir(parents=True,exist_ok=True)
+(debug/'AndroidManifest.xml').write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:networkSecurityConfig="@xml/local_test"/>
+</manifest>""")
+(debug/'res/xml/local_test.xml').write_text("""<network-security-config>
+  <base-config cleartextTrafficPermitted="false"/>
+  <domain-config cleartextTrafficPermitted="true"><domain>127.0.0.1</domain></domain-config>
+</network-security-config>""")
