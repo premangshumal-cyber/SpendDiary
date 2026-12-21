@@ -1,0 +1,50 @@
+name: Diary verification
+on:
+  push:
+    branches: [feature/google-auth-cloud-sync]
+    paths: ['native/**', 'cloud/**', '.github/workflows/cloud.yml', 'firebase.json']
+  pull_request:
+    branches: [main]
+    paths: ['native/**', 'cloud/**', '.github/workflows/cloud.yml', 'firebase.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+          pip install openpyxl==3.1.5
+      - run: android/gradlew -p native testDebugUnitTest lintRelease assembleRelease bundleRelease --continue --console=plain
+      - run: python3 native/verify.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checks
+          path: |
+            native/build/reports/
+            native/build/evidence/*.csv
+            native/schemas/
+          retention-days: 5
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint && npm test && npm run build
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run test:e2e && node native/check-reader.cjs
+      - run: npm audit
