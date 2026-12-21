@@ -20,3 +20,8 @@ dist-android/
 keystore.properties
 android/local.properties
 android/app/google-services.json
+native/.gradle/
+native/.kotlin/
+native/.idea/
+native/build/
+native/local.properties

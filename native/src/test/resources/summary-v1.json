@@ -1,0 +1,94 @@
+{
+  "app": "SpendDiary",
+  "version": 1,
+  "entries": [
+    {
+      "id": "demo-001",
+      "date": "2026-12-21",
+      "category": "Food",
+      "type": "Lunch",
+      "paise": 25000,
+      "payment": "Saving",
+      "note": "",
+      "created": 1797834600000,
+      "updated": 1797834600000
+    },
+    {
+      "id": "demo-002",
+      "date": "2026-12-20",
+      "category": "Travel",
+      "type": "",
+      "paise": 12000,
+      "payment": "Credit Card",
+      "note": "",
+      "created": 1797748200000,
+      "updated": 1797748200000
+    },
+    {
+      "id": "demo-003",
+      "date": "2026-12-19",
+      "category": "Shopping",
+      "type": "Clothes",
+      "paise": 360000,
+      "payment": "Saving",
+      "note": "",
+      "created": 1797661800000,
+      "updated": 1797661800000
+    },
+    {
+      "id": "demo-004",
+      "date": "2026-12-18",
+      "category": "Food",
+      "type": "Groceries",
+      "paise": 300000,
+      "payment": "Saving",
+      "note": "",
+      "created": 1797575400000,
+      "updated": 1797575400000
+    },
+    {
+      "id": "demo-005",
+      "date": "2026-12-17",
+      "category": "Bills",
+      "type": "Electricity",
+      "paise": 270000,
+      "payment": "Credit Card",
+      "note": "",
+      "created": 1797489000000,
+      "updated": 1797489000000
+    },
+    {
+      "id": "demo-006",
+      "date": "2026-12-16",
+      "category": "Travel",
+      "type": "Train",
+      "paise": 100000,
+      "payment": "Cash",
+      "note": "",
+      "created": 1797402600000,
+      "updated": 1797402600000
+    },
+    {
+      "id": "demo-007",
+      "date": "2026-12-15",
+      "category": "Travel",
+      "type": "Cab",
+      "paise": 73000,
+      "payment": "Credit Card",
+      "note": "",
+      "created": 1797316200000,
+      "updated": 1797316200000
+    },
+    {
+      "id": "demo-008",
+      "date": "2026-12-14",
+      "category": "Food",
+      "type": "Dinner",
+      "paise": 95000,
+      "payment": "Credit Card",
+      "note": "",
+      "created": 1797229800000,
+      "updated": 1797229800000
+    }
+  ]
+}

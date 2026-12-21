@@ -1,0 +1,72 @@
+{
+  "app": "SpendDiary",
+  "version": 1,
+  "entries": [
+    {
+      "id": "tie-b",
+      "date": "2024-02-29",
+      "category": "Food",
+      "type": "Tea / Coffee",
+      "paise": 10,
+      "payment": "Saving",
+      "note": "চা + কফি",
+      "created": 1709188200000,
+      "updated": 1709188200000
+    },
+    {
+      "id": "tie-a",
+      "date": "2024-02-29",
+      "category": "Food",
+      "type": "নিজের ধরন",
+      "paise": 20,
+      "payment": "Credit Card",
+      "note": "=2+2",
+      "created": 1709188200000,
+      "updated": 1709188200000
+    },
+    {
+      "id": "one-paisa",
+      "date": "2024-03-01",
+      "category": "Other",
+      "type": "Miscellaneous",
+      "paise": 1,
+      "payment": "Cash",
+      "note": "₹0.01",
+      "created": 1709274600000,
+      "updated": 1709274600000
+    },
+    {
+      "id": "dec-last",
+      "date": "2025-12-31",
+      "category": "Education",
+      "type": "Books",
+      "paise": 25001,
+      "payment": "Credit Card",
+      "note": "বাংলা বই",
+      "created": 1767162600000,
+      "updated": 1767162600000
+    },
+    {
+      "id": "jan-first",
+      "date": "2026-01-01",
+      "category": "Recharge",
+      "type": "Mobile",
+      "paise": 4999,
+      "payment": "Saving",
+      "note": "@example",
+      "created": 1767249000000,
+      "updated": 1767249000000
+    },
+    {
+      "id": "unicode_1",
+      "date": "2026-01-01",
+      "category": "Health",
+      "type": "Medicine",
+      "paise": 10155,
+      "payment": "Cash",
+      "note": "A & B < C, “quote”",
+      "created": 1767249000000,
+      "updated": 1767249000000
+    }
+  ]
+}

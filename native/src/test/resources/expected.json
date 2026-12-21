@@ -1,0 +1,141 @@
+{
+  "summary-v1.json": {
+    "all": {
+      "count": 8,
+      "totalPaise": 1235000,
+      "byCategoryPaise": {
+        "Food": 420000,
+        "Shopping": 360000,
+        "Bills": 270000,
+        "Travel": 185000
+      },
+      "byPaymentPaise": {
+        "Saving": 685000,
+        "Credit Card": 450000,
+        "Cash": 100000
+      },
+      "newestFirst": [
+        "demo-001",
+        "demo-002",
+        "demo-003",
+        "demo-004",
+        "demo-005",
+        "demo-006",
+        "demo-007",
+        "demo-008"
+      ]
+    },
+    "byMonth": {
+      "2026-12": {
+        "count": 8,
+        "totalPaise": 1235000,
+        "byCategoryPaise": {
+          "Food": 420000,
+          "Shopping": 360000,
+          "Bills": 270000,
+          "Travel": 185000
+        },
+        "byPaymentPaise": {
+          "Saving": 685000,
+          "Credit Card": 450000,
+          "Cash": 100000
+        },
+        "newestFirst": [
+          "demo-001",
+          "demo-002",
+          "demo-003",
+          "demo-004",
+          "demo-005",
+          "demo-006",
+          "demo-007",
+          "demo-008"
+        ]
+      }
+    }
+  },
+  "edge-cases-v1.json": {
+    "all": {
+      "count": 6,
+      "totalPaise": 40186,
+      "byCategoryPaise": {
+        "Education": 25001,
+        "Health": 10155,
+        "Recharge": 4999,
+        "Food": 30,
+        "Other": 1
+      },
+      "byPaymentPaise": {
+        "Saving": 5009,
+        "Credit Card": 25021,
+        "Cash": 10156
+      },
+      "newestFirst": [
+        "unicode_1",
+        "jan-first",
+        "dec-last",
+        "one-paisa",
+        "tie-b",
+        "tie-a"
+      ]
+    },
+    "byMonth": {
+      "2024-02": {
+        "count": 2,
+        "totalPaise": 30,
+        "byCategoryPaise": {
+          "Food": 30
+        },
+        "byPaymentPaise": {
+          "Saving": 10,
+          "Credit Card": 20
+        },
+        "newestFirst": [
+          "tie-b",
+          "tie-a"
+        ]
+      },
+      "2024-03": {
+        "count": 1,
+        "totalPaise": 1,
+        "byCategoryPaise": {
+          "Other": 1
+        },
+        "byPaymentPaise": {
+          "Cash": 1
+        },
+        "newestFirst": [
+          "one-paisa"
+        ]
+      },
+      "2025-12": {
+        "count": 1,
+        "totalPaise": 25001,
+        "byCategoryPaise": {
+          "Education": 25001
+        },
+        "byPaymentPaise": {
+          "Credit Card": 25001
+        },
+        "newestFirst": [
+          "dec-last"
+        ]
+      },
+      "2026-01": {
+        "count": 2,
+        "totalPaise": 15154,
+        "byCategoryPaise": {
+          "Health": 10155,
+          "Recharge": 4999
+        },
+        "byPaymentPaise": {
+          "Saving": 4999,
+          "Cash": 10155
+        },
+        "newestFirst": [
+          "unicode_1",
+          "jan-first"
+        ]
+      }
+    }
+  }
+}

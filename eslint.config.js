@@ -9,6 +9,7 @@ export default defineConfig(
       'dist/**',
       'dist-android/**',
       'android/**',
+      'native/**',
       'node_modules/**',
       'test-results/**',
       'playwright-report/**',

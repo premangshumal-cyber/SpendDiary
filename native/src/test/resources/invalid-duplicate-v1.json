@@ -1,0 +1,28 @@
+{
+  "app": "SpendDiary",
+  "version": 1,
+  "entries": [
+    {
+      "id": "demo-001",
+      "date": "2026-12-21",
+      "category": "Food",
+      "type": "Lunch",
+      "paise": 25000,
+      "payment": "Saving",
+      "note": "",
+      "created": 1797834600000,
+      "updated": 1797834600000
+    },
+    {
+      "id": "demo-001",
+      "date": "2026-12-20",
+      "category": "Travel",
+      "type": "",
+      "paise": 12000,
+      "payment": "Credit Card",
+      "note": "",
+      "created": 1797748200000,
+      "updated": 1797748200000
+    }
+  ]
+}
