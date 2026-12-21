@@ -163,8 +163,8 @@ class DiaryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 log.put("frozen","closed")
                 return@withContext Result.success()
             }
-            // One scheduled chain per UID plus a process mutex shared with
-            // deletion and switching. No Firestore snapshot listener or disk queue.
+            // Serialize periodic and immediate sync with account deletion.
+            // The worker rechecks the session at each network boundary.
             Cloud.gate.withLock {
                 active()
                 pull()

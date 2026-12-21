@@ -1,4 +1,8 @@
 rules_version = '2';
+// closed/{uid} is an immutable account deletion marker containing only closed=true.
+// users/{uid}/expenses/e_{id} requires a stable id, rev, UUID op, changed and deleted.
+// Live rows also require date, category, type, payment, note, paise and creation/edit ms.
+// Tombstones contain no financial fields. Unmatched paths are denied.
 service cloud.firestore {
   match /databases/{database}/documents {
     function owner(uid) {
@@ -17,16 +21,21 @@ service cloud.firestore {
       allow create: if owner(uid) && recent() && request.resource.data == {'closed':true};
     }
     match /users/{uid}/expenses/{key} {
+      function validDate(day) {
+        return day is string && (
+          day.matches('[1-9][0-9]{3}-((0[1-9]|1[0-2])-(0[1-9]|1[0-9]|2[0-8])|(0[13-9]|1[0-2])-(29|30)|(0[13578]|1[02])-31)') ||
+          day.matches('([1-9][0-9](0[48]|[2468][048]|[13579][26])|([2468][048]|[13579][26])00)-02-29'));
+      }
       function valid(d) {
         return d.id is string && d.id.matches('[A-Za-z0-9_-]{1,80}') &&
           key == 'e_' + d.id && d.rev is int && d.rev >= 1 &&
-          d.op is string && d.op.matches('[a-f0-9-]{36}') &&
+          d.op is string && d.op.matches('[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}') &&
           d.changed == request.time && d.deleted is bool &&
           (d.deleted
             ? d.keys().hasOnly(['id','rev','op','changed','deleted'])
             : d.keys().hasOnly(['id','rev','op','changed','deleted','date','created','updated',
                                 'category','type','payment','note','paise']) &&
-              d.date is string && d.date.matches('[1-9][0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])') &&
+              validDate(d.date) &&
               d.category in ['Food','Travel','Shopping','Bills','Recharge','Health','Education','Other'] &&
               d.payment in ['Saving','Credit Card','Cash'] &&
               d.type is string && d.type.size() <= 60 && d.note is string && d.note.size() <= 500 &&

@@ -45,7 +45,7 @@ class MainActivity : FragmentActivity() {
     private val model by viewModels<DiaryModel>()
     private var stale by mutableStateOf(false)
     private val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { auth ->
-        if (model.owner != auth.currentUser?.uid && !stale && !isFinishing) {
+        if (!isDestroyed && !isFinishing && !stale && model.owner != auth.currentUser?.uid) {
             stale = true
             model.owner?.let { Cloud.stop(this,it) }
             startActivity(Intent(this,MainActivity::class.java).addFlags(

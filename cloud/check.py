@@ -46,8 +46,9 @@ def rules():
         send(actor,write('A','first',2),403)
         send(actor,write('A','new'),403)
     for bad in [dict(paise=0),dict(paise=100000000000),dict(owner='B'),dict(category='X'),
-                dict(id='wrong'),dict(note='x'*501),dict(paise='1'),dict(date='2026-13-32')]:
+                dict(id='wrong'),dict(note='x'*501),dict(paise='1'),dict(date='2026-13-32'),dict(date='2100-02-29'),dict(date='2026-04-31')]:
         send('A',write('A','bad',**bad),403)
+    send('leap',write('leap','valid',date='2024-02-29'))
     send('A',write('A','first',3),403)
     send('A',write('A','first',2))
     send('A',write('A','first',2),403)

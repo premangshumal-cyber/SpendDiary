@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.*
 import androidx.credentials.exceptions.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.google.android.libraries.identity.googleid.*
 import com.google.firebase.auth.*
 import diary.spend.R
@@ -104,13 +105,17 @@ fun ImportPrompt(vm: DiaryModel, state: State) {
         Label("Copy $count guest expenses to ${Cloud.auth?.currentUser?.email}? The originals stay on this phone. Existing or deleted IDs will be skipped.")
         Action("Import into this account") {
             scope.launch(Dispatchers.IO) {
-                val uid = checkNotNull(vm.owner)
-                if (Cloud.uid==uid) {
-                    vm.guest.claim(uid)
-                    vm.repo.sync.put("import","copy")
-                }
+                try {
+                    val uid = checkNotNull(vm.owner)
+                    if (Cloud.uid==uid) {
+                        vm.guest.claim(uid)
+                        vm.repo.sync.put("import","copy")
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { error=true }
             }
         }
+        if (error) Label("Unable to start import. Check storage and retry.")
         Link("Keep separate") { decide("separate") }
     }
 }
@@ -123,7 +128,7 @@ private fun Expense?.describe() = this?.let {
 fun Account(vm: DiaryModel, frozen: Boolean) {
     val host = LocalActivity.current as MainActivity
     val user = Cloud.auth?.currentUser
-    val scope = rememberCoroutineScope()
+    val scope = host.lifecycleScope
     val uid = vm.owner
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -148,6 +153,7 @@ fun Account(vm: DiaryModel, frozen: Boolean) {
             try {
                 val auth = checkNotNull(Cloud.auth)
                 val manager = CredentialManager.create(host)
+                check(Cloud.uid==uid)
                 if (action=="out") {
                     uid?.let { Cloud.stop(host,it) }
                     auth.signOut()
