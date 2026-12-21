@@ -1,0 +1,48 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid &&
+        request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function recent() {
+      return request.auth.token.auth_time * 1000 > request.time.toMillis() - 300000;
+    }
+    function closed(uid) {
+      return exists(/databases/$(database)/documents/closed/$(uid));
+    }
+    // Permanent one-way guard. Clients can neither erase nor reopen it.
+    match /closed/{uid} {
+      allow get: if owner(uid);
+      allow create: if owner(uid) && recent() && request.resource.data == {'closed':true};
+    }
+    match /users/{uid}/expenses/{key} {
+      function valid(d) {
+        return d.id is string && d.id.matches('[A-Za-z0-9_-]{1,80}') &&
+          key == 'e_' + d.id && d.rev is int && d.rev >= 1 &&
+          d.op is string && d.op.matches('[a-f0-9-]{36}') &&
+          d.changed == request.time && d.deleted is bool &&
+          (d.deleted
+            ? d.keys().hasOnly(['id','rev','op','changed','deleted'])
+            : d.keys().hasOnly(['id','rev','op','changed','deleted','date','created','updated',
+                                'category','type','payment','note','paise']) &&
+              d.date is string && d.date.matches('[1-9][0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])') &&
+              d.category in ['Food','Travel','Shopping','Bills','Recharge','Health','Education','Other'] &&
+              d.payment in ['Saving','Credit Card','Cash'] &&
+              d.type is string && d.type.size() <= 60 && d.note is string && d.note.size() <= 500 &&
+              d.paise is int && d.paise >= 1 && d.paise <= 99999999999 &&
+              d.created is int && d.updated is int && d.created >= 1 &&
+              d.updated >= d.created && d.updated <= 9007199254740991);
+      }
+      allow read: if owner(uid) && (!closed(uid) || recent());
+      allow create: if owner(uid) && !closed(uid) && request.resource.data.rev == 1 &&
+        valid(request.resource.data);
+      allow update: if owner(uid) && !closed(uid) && !resource.data.deleted &&
+        request.resource.data.rev == resource.data.rev + 1 &&
+        request.resource.data.op != resource.data.op && valid(request.resource.data) &&
+        (request.resource.data.deleted || (request.resource.data.created == resource.data.created &&
+          request.resource.data.updated > resource.data.updated));
+      allow delete: if owner(uid) && closed(uid) && recent();
+    }
+  }
+}

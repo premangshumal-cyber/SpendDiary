@@ -1,6 +1,7 @@
 buildscript {
     repositories { google(); mavenCentral() }
     dependencies {
+        classpath 'com.google.gms:google-services:4.6.0'
         classpath 'com.android.tools.build:gradle:9.4.1'
         classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.20'
         classpath 'org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.3.20'
@@ -15,19 +16,26 @@ apply plugin: 'com.google.devtools.ksp'
 // Standalone installations have a separate signer and data sandbox.
 def standalone = providers.gradleProperty('standalone').orElse('false').get()
 if (!(standalone in ['true', 'false'])) throw new GradleException('Use -Pstandalone=true or false')
+def trial = providers.gradleProperty('trial').orElse('false').get() == 'true'
+def linked = providers.gradleProperty('cloud').orElse('false').get() == 'true'
+if (standalone == 'true' && (trial || linked)) throw new GradleException('Separate standalone project')
+if (linked) apply plugin: 'com.google.gms.google-services'
 android {
     namespace = 'diary.spend'
     compileSdk = 37
     defaultConfig {
-        applicationId = standalone == 'true' ? 'in.premangshu.spenddiary.nativeapp' : 'in.premangshu.spenddiary'
-        manifestPlaceholders = [diaryLabel: standalone == 'true' ? 'SpendDiary 2' : 'SpendDiary']
+        applicationId = standalone == 'true' ? 'in.premangshu.spenddiary.nativeapp' : trial ? 'in.premangshu.spenddiary.trial' : 'in.premangshu.spenddiary'
+        manifestPlaceholders = [diaryLabel: standalone == 'true' ? 'SpendDiary 2' : trial ? 'SpendDiary Test' : 'SpendDiary']
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = '2.1.0'
+        versionCode = 4
+        versionName = '2.2.0'
+        buildConfigField 'boolean', 'LINKED', linked.toString()
+        buildConfigField 'boolean', 'STANDALONE', standalone
+        if (!linked) resValue 'string', 'default_web_client_id', 'unconfigured'
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true; resValues = true }
     buildTypes {
         release {
             minifyEnabled = true
@@ -47,6 +55,14 @@ android {
 ksp { arg('room.schemaLocation', "$projectDir/schemas") }
 
 dependencies {
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-firestore'
+    implementation 'androidx.credentials:credentials:1.6.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+    implementation 'androidx.work:work-runtime:2.12.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
     def bom = platform('androidx.compose:compose-bom:2025.10.01')
     implementation bom
     implementation 'androidx.compose.material3:material3'

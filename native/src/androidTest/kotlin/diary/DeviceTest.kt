@@ -30,7 +30,7 @@ class MigrationTest {
         try {
             assertEquals("চা",db.ledger().find("old")?.note)
             assertEquals(10L,db.ledger().find("old")?.paise)
-            assertEquals(2,db.openHelper.readableDatabase.version)
+            assertEquals(3,db.openHelper.readableDatabase.version)
         } finally { db.close() }
     }
 }

@@ -25,3 +25,8 @@ native/.kotlin/
 native/.idea/
 native/build/
 native/local.properties
+google-services.json
+.firebase/
+*.pem
+*.pfx
+*service-account*.json

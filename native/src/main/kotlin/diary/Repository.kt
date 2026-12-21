@@ -13,7 +13,11 @@ data class ResultCounts(val added: Int, val skipped: Int, val conflicts: Int)
 data class Preview(val token: String, val count: Int)
 
 // Synchronous methods are invoked on IO. Only staging is writable during cutover.
-class Repository(val db: DiaryDb) {
+class Repository(val db: DiaryDb, val uid: String? = null) {
+    val sync = Journal(db)
+    private fun enqueue(id: String) {
+        if (uid != null) sync.changed(id)
+    }
     private val dao = db.ledger()
     private fun <T> atomic(work: () -> T): T = db.runInTransaction(Callable { work() })
     private fun mark(value: String = YearMonth.now().toString()) = dao.put(Setting("backupMonth",value))
@@ -47,12 +51,14 @@ class Repository(val db: DiaryDb) {
             check(previous?.updated == d.revision && previous.created == d.created)
             check(dao.update(row) == 1)
         }
+        if (previous != row) enqueue(row.id)
         if (dao.draft(d.slot)?.id == d.id) dao.clear(d.slot)
         row.date
     }
 
     fun delete(row: Expense) = atomic {
         check(ready() && dao.find(row.id) == row && dao.delete(row) == 1)
+        enqueue(row.id)
     }
 
     fun resetStage() = atomic {
@@ -74,6 +80,26 @@ class Repository(val db: DiaryDb) {
 
     fun restore(p: Preview) = atomic {
         check(p.token.isNotEmpty() && dao.value("preview") == p.token && dao.stagedCount() == p.count)
+        if (uid != null) {
+            var key = ""
+            var added = 0
+            var conflicts = 0
+            while (true) {
+                val batch = dao.staging(key)
+                if (batch.isEmpty()) break
+                for ((row) in batch) {
+                    when (sync.import(row)) {
+                        Import.Added -> added++
+                        Import.Conflict -> conflicts++
+                        Import.Same -> Unit
+                    }
+                    key = row.id
+                }
+            }
+            if (added > 0) startReminder()
+            resetStage()
+            return@atomic ResultCounts(added,p.count-added-conflicts,conflicts)
+        }
         val existing = dao.existing()
         val conflicts = dao.conflicts()
         val before = dao.count()

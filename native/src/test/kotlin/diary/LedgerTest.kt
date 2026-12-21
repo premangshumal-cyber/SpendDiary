@@ -151,7 +151,7 @@ class ReopenTest {
         val d = Draft(input="0.01",category="Travel",payment="Cash",note="₹")
         open().useTestDb {
             assertEquals("চা",it.ledger().find("old")?.note)
-            assertEquals(2,it.openHelper.readableDatabase.version)
+            assertEquals(3,it.openHelper.readableDatabase.version)
             Repository(it).keep(d)
         }
         open().useTestDb {

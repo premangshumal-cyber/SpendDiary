@@ -32,7 +32,7 @@ class ScaleTest {
                     repo.cleanInstall()
                     var sum = 0L
                     var index = 0
-                    for (size in listOf(0,10000,100000)) {
+                    for (size in listOf(0,100,1000,10000,100000)) {
                         db.runInTransaction {
                             val sql = db.openHelper.writableDatabase.compileStatement(
                                 "INSERT INTO Expense(id,date,category,type,paise,payment,note,created,updated) VALUES (?,?,?,?,?,?,?,?,?)")
