@@ -31,12 +31,12 @@ private fun Header(s: State, vm: DiaryModel, data: Summary?) {
         .padding(top=23.dp,bottom=if (data == null) 15.dp else 24.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Arrow("Back","Back") { vm.back() }
-            Spacer(Modifier.weight(.1f))
+            Spacer(Modifier.weight(1f))
             Arrow("Prev","Previous month",s.month>"1000-01") { vm.move(-1) }
             val title = YearMonth.parse(s.month).format(DateTimeFormatter.ofPattern("MMMM yyyy",Locale.UK))
-            Label(title,14,Paper,modifier=Modifier.weight(1f,fill=false),align=TextAlign.Center)
+            Label(title,14,Paper,modifier=Modifier.widthIn(max=142.dp),align=TextAlign.Center)
             Arrow("Next","Next month",s.month<maxOf(s.current,s.last)) { vm.move(1) }
-            Spacer(Modifier.weight(.1f))
+            Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(44.dp))
         }
         if (data != null) {
@@ -44,14 +44,14 @@ private fun Header(s: State, vm: DiaryModel, data: Summary?) {
             Box(Modifier.heightIn(min=64.dp),contentAlignment=Alignment.CenterStart) {
                 Fit(money(data.total),52,Paper,Medium)
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             val colors = listOf(Paper,Color(0xffffb646),Color(0xff7fe1c2))
             Row(Modifier.fillMaxWidth().height(8.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                 data.methods.values.forEachIndexed { i,n ->
                     if (n > 0) Spacer(Modifier.fillMaxHeight().weight(n.toFloat()).background(colors[i]))
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth()) {
                 data.methods.entries.forEachIndexed { i,(p,n) ->
                     val align = listOf(TextAlign.Start,TextAlign.Center,TextAlign.End)[i]
@@ -75,7 +75,7 @@ private fun Record(e: Expense,s: State,vm: DiaryModel) {
                 Label(e.title())
                 Label(dayTitle(LocalDate.parse(e.date),s.day)+" · "+e.payment,12,Muted)
             }
-            Label(money(e.paise),15,Ink,Semi,Modifier.weight(1f,fill=false),TextAlign.End)
+            Label(money(e.paise),15,Ink,Semi,Modifier.widthIn(max=180.dp),TextAlign.End)
         }
         if (s.screen == Screen.History) {
             if (e.note.isNotEmpty()) Label(e.note,12,Muted)

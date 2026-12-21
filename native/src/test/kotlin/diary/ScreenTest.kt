@@ -35,6 +35,24 @@ class ScreenTest {
         File(dir,"$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG,100,it) }
     }
 
+    @Test fun referenceSummary() {
+        waitLabel("New expense")
+        val model = ViewModelProvider(rule.activity)[DiaryModel::class.java]
+        val ctx = rule.activity.application
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            DiaryDb.open(ctx).useTestDb { db ->
+                val repo = Repository(db)
+                repo.restore(repo.preview(javaClass.getResourceAsStream("/summary-v1.json")!!))
+            }
+        }
+        rule.runOnIdle { model.today(LocalDate.of(2026,12,21)) }
+        click("Summary")
+        waitLabel("₹12,350")
+        rule.onNodeWithText("Today · Saving").assertExists()
+        rule.onNodeWithText("Yesterday · Credit Card").assertExists()
+        picture("summary")
+    }
+
     @Test fun formSheetSummaryHistory() {
         waitLabel("New expense")
         val model = ViewModelProvider(rule.activity)[DiaryModel::class.java]

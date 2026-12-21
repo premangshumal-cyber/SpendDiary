@@ -1,8 +1,11 @@
 name: Native Android
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['native/**', '.github/workflows/native.yml']
   push:
-    branches: [feature/native-android-v2, main]
+    branches: [main]
     paths: ['native/**', '.github/workflows/native.yml']
 env:
   CAP_TELEMETRY_DISABLED: '1'
