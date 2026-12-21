@@ -2,26 +2,36 @@ package diary
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.room.testing.MigrationTestHelper
+import androidx.room.Room
+import org.json.JSONObject
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.*
 import org.junit.Assert.assertEquals
 
 class MigrationTest {
-    @get:Rule val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(),DiaryDb::class.java)
     @Test fun preservesLedger() {
-        helper.createDatabase("old-test.db",1).apply {
-            execSQL("INSERT INTO Expense VALUES('old','2024-02-29','Food','',10,'Cash','চা',1,1)")
-            close()
-        }
-        helper.runMigrationsAndValidate("old-test.db",2,true).apply {
-            query("SELECT note,paise FROM Expense WHERE id='old'").use {
-                check(it.moveToFirst())
-                assertEquals("চা",it.getString(0))
-                assertEquals(10L,it.getLong(1))
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val ctx = inst.targetContext
+        val name = "test-${System.nanoTime()}.db"
+        val raw = inst.context.assets.open("diary.DiaryDb/1.json").bufferedReader().use { it.readText() }
+        val tables = JSONObject(raw).getJSONObject("database").getJSONArray("entities")
+        ctx.openOrCreateDatabase(name,0,null).use { db ->
+            for (i in 0 until tables.length()) {
+                val table = tables.getJSONObject(i)
+                fun execute(query: String) = db.execSQL(query.replace("\${TABLE_NAME}",table.getString("tableName")))
+                execute(table.getString("createSql"))
+                val indices = table.optJSONArray("indices") ?: continue
+                for (j in 0 until indices.length()) execute(indices.getJSONObject(j).getString("createSql"))
             }
-            close()
+            db.execSQL("INSERT INTO Expense VALUES('old','2024-02-29','Food','',10,'Cash','চা',1,1)")
+            db.version = 1
         }
+        val db = Room.databaseBuilder(ctx,DiaryDb::class.java,name).build()
+        try {
+            assertEquals("চা",db.ledger().find("old")?.note)
+            assertEquals(10L,db.ledger().find("old")?.paise)
+            assertEquals(2,db.openHelper.readableDatabase.version)
+        } finally { db.close() }
     }
 }
 

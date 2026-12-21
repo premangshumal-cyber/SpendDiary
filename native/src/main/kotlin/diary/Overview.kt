@@ -27,7 +27,7 @@ private fun Arrow(name: String, label: String, enabled: Boolean=true, click: () 
 
 @Composable
 private fun Header(s: State, vm: DiaryModel, data: Summary?) {
-    Column(Modifier.fillMaxWidth().background(Blue).padding(horizontal=Side.current)
+    Column(Modifier.fillMaxWidth().background(Blue).padding(horizontal=LocalSide.current)
         .padding(top=23.dp,bottom=if (data == null) 15.dp else 24.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Arrow("Back","Back") { vm.back() }
@@ -56,7 +56,7 @@ private fun Header(s: State, vm: DiaryModel, data: Summary?) {
                 data.methods.entries.forEachIndexed { i,(p,n) ->
                     val align = listOf(TextAlign.Start,TextAlign.Center,TextAlign.End)[i]
                     Column(Modifier.weight(1f)) {
-                        Label(p,if (Side.current < 24.dp) 13 else 14,colors[i],modifier=Modifier.fillMaxWidth(),align=align)
+                        Label(p,if (LocalSide.current < 24.dp) 13 else 14,colors[i],modifier=Modifier.fillMaxWidth(),align=align)
                         Fit(money(n),20,colors[i],Semi,align)
                     }
                 }
@@ -89,7 +89,7 @@ private fun Record(e: Expense,s: State,vm: DiaryModel) {
 
 @Composable
 fun OverviewScreen(s: State,vm: DiaryModel,excel: () -> Unit) {
-    val pad = Side.current
+    val pad = LocalSide.current
     val overview by vm.summary.collectAsStateWithLifecycle()
     val data = overview.data?.takeIf { it.month == s.month }
     key(s.screen,s.month) {

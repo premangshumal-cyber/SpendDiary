@@ -125,3 +125,44 @@ class LedgerTest {
         assertEquals(0,dao.count())
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35])
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
+class ReopenTest {
+    @Test fun schemaUpgradeAndRestart() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = context.getDatabasePath("diary.db")
+        file.parentFile!!.mkdirs()
+        val schema = com.google.gson.JsonParser.parseString(File("schemas/diary.DiaryDb/1.json").readText())
+            .asJsonObject["database"].asJsonObject
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file,null).use { db ->
+            for (item in schema["entities"].asJsonArray) {
+                val entity = item.asJsonObject
+                fun sql(query: String) = db.execSQL(query.replace("\${TABLE_NAME}",entity["tableName"].asString))
+                sql(entity["createSql"].asString)
+                entity["indices"]?.asJsonArray?.forEach { sql(it.asJsonObject["createSql"].asString) }
+            }
+            db.execSQL("INSERT INTO Expense VALUES('old','2024-02-29','Food','',10,'Cash','চা',1,1)")
+            db.execSQL("INSERT INTO Setting VALUES('cutover','indexeddb')")
+            db.version = 1
+        }
+        fun open() = Room.databaseBuilder(context,DiaryDb::class.java,"diary.db").allowMainThreadQueries().build()
+        val d = Draft(input="0.01",category="Travel",payment="Cash",note="₹")
+        open().useTestDb {
+            assertEquals("চা",it.ledger().find("old")?.note)
+            assertEquals(2,it.openHelper.readableDatabase.version)
+            Repository(it).keep(d)
+        }
+        open().useTestDb {
+            val repo = Repository(it)
+            assertEquals(d,repo.draft("new"))
+            repo.save(d)
+        }
+        open().useTestDb {
+            assertNull(it.ledger().draft("new"))
+            assertEquals(2,it.ledger().count())
+            assertEquals("₹",it.ledger().find(d.id)?.note)
+        }
+    }
+}

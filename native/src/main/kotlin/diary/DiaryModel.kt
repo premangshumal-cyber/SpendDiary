@@ -31,8 +31,12 @@ data class State(
     val current get() = day.toString().take(7)
 }
 
+class DiaryApp : Application() {
+    val repository by lazy { Repository(DiaryDb.open(this)) }
+}
+
 class DiaryModel(private val app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
-    private val repo by lazy { Repository(DiaryDb.open(app)) }
+    private val repo get() = (app as DiaryApp).repository
     private val writes = Mutex()
     private val mutable = MutableStateFlow(State())
     val state = mutable.asStateFlow()
@@ -223,5 +227,5 @@ class DiaryModel(private val app: Application, private val saved: SavedStateHand
             }
         }
     }
-    override fun onCleared() { /* Room lives for the app process. */ }
+
 }

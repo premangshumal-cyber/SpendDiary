@@ -31,6 +31,7 @@ def locate(label,tap=True):
             return
         time.sleep(.4)
     shot('failed')
+    print("Synthetic emulator screen",[(e.get("text") or e.get("content-desc")) for e in tree.iter("node")][:24],flush=True)
     raise AssertionError(label)
 
 def launch(activity):

@@ -7,6 +7,7 @@ import com.google.gson.JsonParser
 import com.google.gson.stream.JsonReader
 import kotlinx.coroutines.*
 import java.io.File
+import java.io.ByteArrayInputStream
 import java.io.StringReader
 import kotlin.coroutines.resume
 
@@ -25,39 +26,53 @@ object Legacy {
     @SuppressLint("SetJavaScriptEnabled")
     suspend fun migrate(context: Context, repo: Repository) {
         val html = withContext(Dispatchers.IO) {
-            context.assets.open("legacy.html").bufferedReader().use { it.readText() }
+            context.assets.open("legacy.html").use { it.readBytes() }
         }
         withContext(Dispatchers.Main) {
             val view = WebView(context)
+            val loaded = CompletableDeferred<Unit>()
+            val url = "https://localhost/_diary_migration"
             try {
                 view.settings.apply {
                     allowFileAccess = false
                     allowContentAccess = false
-                    blockNetworkLoads = true
+                    // The manifest omits INTERNET. Intercept the one bundled page
+                    // at the original HTTPS origin and reject every other request.
                     domStorageEnabled = true
                     javaScriptEnabled = true
                 }
                 view.webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
-                        WebResourceResponse("text/plain","UTF-8",null)
-                    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail) = true
+                        if (request.isForMainFrame && request.url.toString() == url && request.method == "GET")
+                            WebResourceResponse("text/html","utf-8",ByteArrayInputStream(html))
+                        else WebResourceResponse("text/plain","utf-8",403,"Denied",emptyMap(),null)
+                    override fun onPageFinished(view: WebView, page: String) {
+                        if (page == url) loaded.complete(Unit)
+                    }
+                    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                        loaded.completeExceptionally(Recovery("renderer"))
+                        return true
+                    }
                 }
-                view.loadDataWithBaseURL("https://localhost/",html,"text/html","UTF-8",null)
+                view.loadUrl(url)
+                withTimeoutOrNull(30_000L) { loaded.await() } ?: throw Recovery("load timeout")
+                if (view.js("location.origin === 'https://localhost' && typeof window.diaryBatch === 'function'") != "true")
+                    throw Recovery("origin or reader")
                 val audit = Audit()
                 var next = false
                 while (true) {
                     val raw = withTimeoutOrNull(30_000L) {
-                        if (next) view.js("page();void 0")
+                        if (next) view.js("window.diaryNext();void 0")
                         var value: String
                         do {
                             delay(20)
-                            value = view.js("typeof result === 'object' ? result : null")
+                            value = view.js("window.diaryBatch()")
                         } while (value == "null")
                         value
                     } ?: throw Recovery("timeout")
                     val done = withContext(Dispatchers.IO) {
-                        val json = JsonParser.parseString(raw).asJsonObject
+                        val json = JsonParser.parseString(JsonParser.parseString(raw).asString).asJsonObject
                         if (json.has("error")) throw Recovery(json["error"].asString)
                         val batch = json["rows"].asJsonArray.map {
                             Backup.row(JsonReader(StringReader(it.toString()))).also(audit::add)

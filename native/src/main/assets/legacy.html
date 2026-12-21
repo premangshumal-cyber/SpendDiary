@@ -68,5 +68,7 @@ async function start() {
     }
   } catch (_) { fail('read') }
 }
+window.diaryBatch = () => result === null ? null : JSON.stringify(result)
+window.diaryNext = page
 start()
 </script>

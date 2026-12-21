@@ -79,7 +79,7 @@ val Plex = FontFamily(Font(R.font.plex_400),Font(R.font.plex_500,FontWeight.Medi
     Font(R.font.plex_600,FontWeight.SemiBold))
 val Semi = FontWeight.SemiBold
 val Medium = FontWeight.Medium
-val Side = compositionLocalOf { 24.dp }
+val LocalSide = compositionLocalOf { 24.dp }
 
 fun typeStyle(size: Int, weight: FontWeight = FontWeight.Normal, color: Color = Ink) =
     TextStyle(fontFamily=Plex,fontWeight=weight,color=color,fontSize=size.sp,
@@ -136,7 +136,7 @@ fun Sheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() 
         containerColor=Paper,scrimColor=Color(0xff6a6f79),shape=RoundedCornerShape(topStart=24.dp,topEnd=24.dp),
         dragHandle=null,sheetMaxWidth=520.dp) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding()
-            .padding(horizontal=Side.current,vertical=24.dp)) {
+            .padding(horizontal=LocalSide.current,vertical=24.dp)) {
             Label(title,22,Ink,Semi)
             content()
         }
@@ -166,7 +166,7 @@ fun Diary(s: State, vm: DiaryModel) {
             .background(Paper).navigationBarsPadding().displayCutoutPadding().imePadding(),Alignment.TopCenter) {
             BoxWithConstraints(Modifier.widthIn(max=520.dp).fillMaxSize()) {
                 val pad = when { maxWidth < 333.dp -> 12.dp; maxWidth < 370.dp -> 16.dp; else -> 24.dp }
-                CompositionLocalProvider(Side provides pad) {
+                CompositionLocalProvider(LocalSide provides pad) {
                     when (s.screen) {
                         Screen.Loading -> Box(Modifier.fillMaxSize(),Alignment.Center) { CircularProgressIndicator() }
                         Screen.Recovery -> Column(Modifier.verticalScroll(rememberScrollState()).padding(pad),

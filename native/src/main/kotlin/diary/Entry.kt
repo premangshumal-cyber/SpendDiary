@@ -24,7 +24,7 @@ fun Entry(s: State, vm: DiaryModel, height: Dp) {
     val date = d.date?.let(LocalDate::parse) ?: s.day
     val focus = LocalFocusManager.current
     val view = LocalView.current
-    val pad = Side.current
+    val pad = LocalSide.current
     val gutter = if (pad < 24.dp) 6.dp else 8.dp
     val compact = height <= 805.dp
     val gap = when { height <= 750.dp -> 8.dp; compact -> 10.dp; else -> 14.dp }
