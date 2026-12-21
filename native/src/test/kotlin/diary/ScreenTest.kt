@@ -1,0 +1,67 @@
+package diary
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.inspector.WindowInspector
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ApplicationProvider
+import androidx.lifecycle.ViewModelProvider
+import org.junit.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.*
+import java.io.File
+import java.time.LocalDate
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35], qualifiers="w390dp-h844dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ScreenTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private fun waitLabel(text: String) {
+        rule.waitUntil(20000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun click(vararg texts: String) {
+        for (text in texts) rule.onNodeWithText(text).performScrollTo().performClick()
+    }
+    private fun picture(name: String,dialog: Boolean = false) {
+        rule.waitForIdle()
+        val b = rule.runOnIdle {
+            val root = if (dialog) WindowInspector.getGlobalWindowViews().last() else rule.activity.window.decorView
+            Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
+        }
+        val dir = File("build/evidence").apply { mkdirs() }
+        File(dir,"$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG,100,it) }
+    }
+
+    @Test fun formSheetSummaryHistory() {
+        waitLabel("New expense")
+        val model = ViewModelProvider(rule.activity)[DiaryModel::class.java]
+        rule.runOnIdle { model.today(LocalDate.of(2026,12,21)) }
+        click("2","5","0","Food","Saving")
+        picture("entry")
+        click("Double-tap a category to add its type")
+        waitLabel("Lunch")
+        click("Lunch")
+        picture("types",true)
+        click("Done")
+        waitLabel("Food › Lunch")
+        click("Summary")
+        waitLabel("No expenses this month")
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithText("Save ₹250").assertExists()
+        click("Save ₹250")
+        waitLabel("Save ₹0")
+        click("Summary")
+        waitLabel("Food › Lunch")
+        click("See all")
+        waitLabel("Edit")
+        click("Edit","Travel")
+        rule.onNodeWithText("Double-tap a category to add its type").assertExists()
+        click("Save ₹250")
+        waitLabel("Delete")
+        click("Delete","Cancel","Delete","Delete expense")
+        waitLabel("No expenses this month")
+    }
+}
