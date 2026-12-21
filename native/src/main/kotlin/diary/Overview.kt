@@ -26,6 +26,9 @@ private fun Arrow(name: String, label: String, enabled: Boolean=true, click: () 
 }
 
 @Composable
+private fun reportAmount(value: Long) = if (LocalPrivacy.current.hidden) "••••" else money(value)
+
+@Composable
 private fun Header(s: State, vm: DiaryModel, data: Summary?) {
     Column(Modifier.fillMaxWidth().background(Blue).padding(horizontal=LocalSide.current)
         .padding(top=23.dp,bottom=if (data == null) 15.dp else 24.dp)) {
@@ -37,12 +40,16 @@ private fun Header(s: State, vm: DiaryModel, data: Summary?) {
             Label(title,14,Paper,modifier=Modifier.widthIn(max=142.dp),align=TextAlign.Center)
             Arrow("Next","Next month",s.month<maxOf(s.current,s.last)) { vm.move(1) }
             Spacer(Modifier.weight(1f))
-            Spacer(Modifier.width(44.dp))
+            Box(Modifier.size(44.dp).clickable(role=Role.Button,onClickLabel="Privacy and security") {
+                vm.panel(Panel.Privacy)
+            }.semantics { contentDescription = "Privacy and security" },Alignment.Center) {
+                Label("⋯",22,Paper,Semi)
+            }
         }
         if (data != null) {
             Spacer(Modifier.height(5.dp))
             Box(Modifier.heightIn(min=64.dp),contentAlignment=Alignment.CenterStart) {
-                Fit(money(data.total),52,Paper,Medium)
+                Fit(reportAmount(data.total),52,Paper,Medium)
             }
             Spacer(Modifier.height(16.dp))
             val colors = listOf(Paper,Color(0xffffb646),Color(0xff7fe1c2))
@@ -57,7 +64,7 @@ private fun Header(s: State, vm: DiaryModel, data: Summary?) {
                     val align = listOf(TextAlign.Start,TextAlign.Center,TextAlign.End)[i]
                     Column(Modifier.weight(1f)) {
                         Label(p,if (LocalSide.current < 24.dp) 13 else 14,colors[i],modifier=Modifier.fillMaxWidth(),align=align)
-                        Fit(money(n),20,colors[i],Semi,align)
+                        Fit(reportAmount(n),20,colors[i],Semi,align)
                     }
                 }
             }
@@ -75,7 +82,7 @@ private fun Record(e: Expense,s: State,vm: DiaryModel) {
                 Label(e.title())
                 Label(dayTitle(LocalDate.parse(e.date),s.day)+" · "+e.payment,12,Muted)
             }
-            Label(money(e.paise),15,Ink,Semi,Modifier.widthIn(max=180.dp),TextAlign.End)
+            Label(reportAmount(e.paise),15,Ink,Semi,Modifier.widthIn(max=180.dp),TextAlign.End)
         }
         if (s.screen == Screen.History) {
             if (e.note.isNotEmpty()) Label(e.note,12,Muted)
@@ -128,7 +135,7 @@ fun OverviewScreen(s: State,vm: DiaryModel,excel: () -> Unit) {
                                         Row(Modifier.fillMaxWidth().padding(top=13.dp),
                                             horizontalArrangement=Arrangement.SpaceBetween) {
                                             Label(name,modifier=Modifier.weight(1f))
-                                            Label(money(value),15,Ink,Semi)
+                                            Label(reportAmount(value),15,Ink,Semi)
                                         }
                                         Spacer(Modifier.height(8.dp))
                                         Box(Modifier.fillMaxWidth().height(4.dp).background(Line)) {
@@ -150,6 +157,7 @@ fun OverviewScreen(s: State,vm: DiaryModel,excel: () -> Unit) {
                         Link("Backup & restore") { vm.panel(Panel.Backup) }
                         Spacer(Modifier.height(6.dp))
                         Action("Export to Excel",true,data != null && !s.busy,excel)
+                        Label("Excel files are unencrypted. Save privately.",12,Muted,modifier=Modifier.padding(top=6.dp))
                     }
                 }
             }

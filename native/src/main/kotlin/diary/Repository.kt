@@ -140,10 +140,15 @@ class Repository(val db: DiaryDb) {
 
     // Finish the private snapshot before opening the provider. Verify its bytes
     // after close, including providers that silently truncate a write.
-    fun export(resolver: ContentResolver, destination: Uri, cache: File, month: String?) {
+    fun export(resolver: ContentResolver, destination: Uri, cache: File, month: String?, password: CharArray? = null) {
+        require(destination.scheme == ContentResolver.SCHEME_CONTENT && !destination.authority.isNullOrEmpty())
+        require(password == null || month == null)
         val temp = File.createTempFile("diary-", ".tmp",cache)
         try {
-            temp.outputStream().use { snapshot(it,month) }
+            temp.outputStream().use { file ->
+                if (password == null) snapshot(file,month)
+                else ProtectedBackup.encrypt(file,password).use { snapshot(it,null) }
+            }
             checkNotNull(resolver.openOutputStream(destination,"wt")).use { out ->
                 temp.inputStream().use { it.copyTo(out) }
             }

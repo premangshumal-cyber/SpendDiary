@@ -1,5 +1,11 @@
 # SpendDiary
 
+## Android 2.1.0 · code 3
+
+The native release is built from `native/`. The original React web app remains in `src/` and the legacy Capacitor build in `android/` supports migration testing. Do not sign or distribute the legacy project as an update. Use [installation and key management](Release.md), [the privacy policy](Privacy.md) and [release history](CHANGELOG.md). Earlier 2.0 documents describe historical builds only.
+
+The default native target updates `in.premangshu.spenddiary` with its original signing certificate. Keep the original app installed. Back up all months before updating. A separate **SpendDiary 2** installation needs an explicit JSON transfer.
+
 [Open SpendDiary](https://premangshumal-cyber.github.io/SpendDiary/) · [Build and deployment](https://github.com/premangshumal-cyber/SpendDiary/actions/workflows/pages.yml)
 
 SpendDiary is an installable personal expense diary for a phone. It starts empty. It uses Indian rupees, stores integer paise and uses your device's local calendar. There is no login, analytics or application server.

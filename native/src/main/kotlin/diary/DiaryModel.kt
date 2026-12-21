@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.withLock
 import java.time.*
 
 enum class Screen { Loading, Recovery, Entry, Summary, History, Edit }
-enum class Panel { Backup, Reminder, Delete, Type, Restore, Empty }
+enum class Panel { Backup, Reminder, Delete, Type, Restore, Empty, Privacy, Policy, Erase, Encrypt, Decrypt }
 data class State(
     val screen: Screen = Screen.Loading,
     val day: LocalDate = LocalDate.now(),
@@ -128,8 +128,41 @@ class DiaryModel(private val app: Application, private val saved: SavedStateHand
         }
     }
 
+    private var selectedFile: Uri? = null
+    private fun document(uri: Uri) = uri.scheme == "content" && !uri.authority.isNullOrEmpty()
+
+    fun chooseSecure(uri: Uri?, writing: Boolean) {
+        if (uri == null || s.busy) return
+        if (!document(uri)) return notify("Choose a file in the Android document picker")
+        selectedFile = uri
+        panel(if (writing) Panel.Encrypt else Panel.Decrypt)
+    }
+
+    fun protectedFile(password: CharArray, writing: Boolean) {
+        val file = selectedFile
+        if (file == null || s.busy || s.panel != (if (writing) Panel.Encrypt else Panel.Decrypt)) {
+            password.fill('\u0000')
+            return
+        }
+        runIO(if (writing) "Could not verify the backup. Choose another file and retry."
+            else "Cannot open file. Check the passphrase and backup. Nothing restored.", {
+            try {
+                if (writing) {
+                    repo.export(app.contentResolver,file,app.cacheDir,null,password)
+                    null
+                } else checkNotNull(app.contentResolver.openInputStream(file)).use { input ->
+                    ProtectedBackup.decrypt(input,password).use(repo::preview)
+                }
+            } finally { password.fill('\u0000') }
+        }) { preview ->
+            selectedFile = null
+            set(if (preview == null) s.copy(panel=null,message="Encrypted backup verified")
+                else s.copy(panel=Panel.Restore,pending=preview))
+        }
+    }
     fun panel(panel: Panel?) {
         if (s.busy) return
+        if (panel != Panel.Encrypt && panel != Panel.Decrypt) selectedFile = null
         if (panel == null && s.pending != null) runIO("Could not clear preview", { repo.resetStage() })
         set(s.copy(panel=panel,pending=null,removing=null))
     }
@@ -204,6 +237,7 @@ class DiaryModel(private val app: Application, private val saved: SavedStateHand
     fun rememberMonth() { saved["export"] = s.month }
     fun export(uri: Uri?, excel: Boolean) {
         if (uri == null) return
+        if (!document(uri)) return notify("Choose a document in the Android file picker")
         val month = if (excel) saved.get<String>("export") ?: return notify("Select the month again") else null
         runIO("File could not be saved and verified. Check storage and retry.",{
             repo.export(app.contentResolver,uri,app.cacheDir,month)
@@ -211,6 +245,7 @@ class DiaryModel(private val app: Application, private val saved: SavedStateHand
     }
     fun read(uri: Uri?) {
         if (uri == null) return
+        if (!document(uri)) return notify("Choose a document in the Android file picker")
         runIO("Invalid, empty or unreadable backup. Limit 100 MiB. Nothing changed.", {
             checkNotNull(app.contentResolver.openInputStream(uri)).use(repo::preview)
         }) { set(s.copy(panel=Panel.Restore,pending=it)) }

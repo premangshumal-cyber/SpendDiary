@@ -3,7 +3,7 @@ package diary
 import android.content.*
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.*
 import androidx.activity.enableEdgeToEdge
@@ -31,13 +31,23 @@ import diary.spend.R
 import kotlinx.coroutines.delay
 import java.time.*
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+    private lateinit var privacy: Privacy
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        if (::privacy.isInitialized) privacy.touch()
+    }
+    override fun onDestroy() {
+        privacy.dispose()
+        super.onDestroy()
+    }
     private val model by viewModels<DiaryModel>()
     private val clock = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = model.today(LocalDate.now())
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        privacy = Privacy(this)
         enableEdgeToEdge(SystemBarStyle.light(0,0), SystemBarStyle.light(0,0))
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
@@ -46,7 +56,9 @@ class MainActivity : ComponentActivity() {
                 androidx.core.view.WindowCompat.getInsetsController(window,window.decorView)
                     .isAppearanceLightStatusBars = !blue
             }
-            Diary(state,model)
+            CompositionLocalProvider(LocalPrivacy provides privacy) {
+                Diary(state,model)
+            }
         }
     }
     override fun onStart() {
@@ -63,6 +75,7 @@ class MainActivity : ComponentActivity() {
         model.today(LocalDate.now())
     }
     override fun onStop() {
+        privacy.stop()
         unregisterReceiver(clock)
         super.onStop()
     }
@@ -146,9 +159,34 @@ fun Sheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() 
 @Composable
 fun Diary(s: State, vm: DiaryModel) {
     val context = LocalContext.current
-    val json = rememberLauncherForActivityResult(CreateDocument("application/json")) { vm.export(it,false) }
-    val excel = rememberLauncherForActivityResult(CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { vm.export(it,true) }
-    val open = rememberLauncherForActivityResult(OpenDocument(), vm::read)
+    // Keep the launcher registrations alive while the system picker backgrounds the app.
+    // Never read or write a returned document until the diary is unlocked again.
+    val privacy = LocalPrivacy.current
+    var pendingDocument by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val json = rememberLauncherForActivityResult(CreateDocument("application/json")) { uri ->
+        pendingDocument = { vm.export(uri,false) }
+    }
+    val excel = rememberLauncherForActivityResult(CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
+        pendingDocument = { vm.export(uri,true) }
+    }
+    val open = rememberLauncherForActivityResult(OpenDocument()) { uri -> pendingDocument = { vm.read(uri) } }
+    val encryptedOut = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
+        pendingDocument = { vm.chooseSecure(uri,true) }
+    }
+    val encryptedIn = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+        pendingDocument = { vm.chooseSecure(uri,false) }
+    }
+    if (privacy.locked) {
+        Locked(privacy)
+        return
+    }
+    LaunchedEffect(pendingDocument) {
+        if (!privacy.locked) {
+            val deliver = pendingDocument
+            pendingDocument = null
+            deliver?.invoke()
+        }
+    }
     fun pick(block: () -> Unit) {
         try { block() } catch (_: Exception) { vm.notify("Document picker unavailable") }
     }
@@ -168,13 +206,14 @@ fun Diary(s: State, vm: DiaryModel) {
                 val pad = when { maxWidth < 333.dp -> 12.dp; maxWidth < 370.dp -> 16.dp; else -> 24.dp }
                 CompositionLocalProvider(LocalSide provides pad) {
                     when (s.screen) {
-                        Screen.Loading -> Box(Modifier.fillMaxSize(),Alignment.Center) { CircularProgressIndicator() }
+                        Screen.Loading -> Box(Modifier.fillMaxSize(),Alignment.Center) { Wordmark() }
                         Screen.Recovery -> Column(Modifier.verticalScroll(rememberScrollState()).padding(pad),
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             Label("Recover previous diary",20,Ink,Semi)
                             Label("Could not confirm the previous diary (${s.failure}). The original data has been kept. Retry or choose a verified JSON backup. Do not uninstall or clear storage.")
                             Action("Retry",enabled=!s.busy) { vm.start() }
                             Action("Restore from file",true,!s.busy) { restore() }
+                            Link("Restore encrypted backup") { if (!s.busy) pick { encryptedIn.launch(arrayOf("*/*")) } }
                             if (s.failure == "absent") Link("My previous diary was empty") { vm.panel(Panel.Empty) }
                         }
                         Screen.Entry, Screen.Edit -> key(s.screen) { Entry(s,vm,maxHeight) }
@@ -185,7 +224,11 @@ fun Diary(s: State, vm: DiaryModel) {
                     }
                     key(s.panel) {
                         if (s.panel == Panel.Type) TypeSheet(s.form,vm)
-                        else if (s.panel != null) Options(s,vm,{ restore() }) {
+                        else if (s.panel != null) Options(s,vm,{ restore() },{
+                            pick { encryptedOut.launch("SpendDiary_${s.day}.sdiary") }
+                        },{
+                            pick { encryptedIn.launch(arrayOf("*/*")) }
+                        }) {
                             pick { json.launch("SpendDiary_backup_${s.day}.json") }
                         }
                     }
@@ -197,8 +240,13 @@ fun Diary(s: State, vm: DiaryModel) {
 }
 
 @Composable
-private fun Options(s: State, vm: DiaryModel, open: () -> Unit, backup: () -> Unit) {
+private fun Options(s: State, vm: DiaryModel, open: () -> Unit, encrypt: () -> Unit, decrypt: () -> Unit, backup: () -> Unit) {
     val title = when (s.panel) {
+        Panel.Privacy -> "Privacy & security"
+        Panel.Policy -> "Privacy policy"
+        Panel.Erase -> "Erase this diary?"
+        Panel.Encrypt -> "Encrypt backup"
+        Panel.Decrypt -> "Open encrypted backup"
         Panel.Restore -> "Restore backup?"
         Panel.Delete -> "Delete expense?"
         Panel.Reminder -> "Monthly backup"
@@ -209,6 +257,17 @@ private fun Options(s: State, vm: DiaryModel, open: () -> Unit, backup: () -> Un
         Column(Modifier.padding(top=14.dp),verticalArrangement=Arrangement.spacedBy(14.dp),
             horizontalAlignment=Alignment.CenterHorizontally) {
             when (s.panel) {
+                Panel.Privacy -> PrivacyOptions(vm)
+                Panel.Policy -> Policy()
+                Panel.Erase -> {
+                    Label("Permanently erase all local expenses, drafts, settings and retained upgrade data. The app will close. Exported files, other installations and browser data remain separate.")
+                    Action("Back up first") { vm.panel(Panel.Backup) }
+                    val privacy = LocalPrivacy.current
+                    var confirmed by remember { mutableStateOf(false) }
+                    if (!confirmed) Link("Continue to final confirmation") { confirmed = true }
+                    else Action("Permanently erase local data",true,!s.busy) { privacy.erase() }
+                }
+                Panel.Encrypt,Panel.Decrypt -> PasswordForm(vm,s.panel == Panel.Encrypt,s.busy)
                 Panel.Reminder -> {
                     Label("Save a private copy of your expenses in case your phone data is lost.",color=Muted)
                     Action("Backup & restore") { vm.panel(Panel.Backup) }
@@ -218,6 +277,9 @@ private fun Options(s: State, vm: DiaryModel, open: () -> Unit, backup: () -> Un
                     Label("Expenses stay on this device. The JSON backup includes all months and notes. JSON and Excel files are unencrypted. Keep them private.",color=Muted)
                     Action("Back up all expenses",enabled=!s.busy,click=backup)
                     Action("Restore from file",true,!s.busy,open)
+                    Action("Create encrypted backup",true,!s.busy,encrypt)
+                    Link("Restore encrypted backup",click=decrypt)
+                    Link("Privacy & security") { vm.panel(Panel.Privacy) }
                 }
                 Panel.Restore -> {
                     Label("Checked ${s.pending?.count} entries. Only missing entries will be added. Existing entries stay as they are. Previously deleted entries may return.",color=Muted)

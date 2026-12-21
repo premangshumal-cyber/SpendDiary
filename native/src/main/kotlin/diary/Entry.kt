@@ -31,13 +31,15 @@ fun Entry(s: State, vm: DiaryModel, height: Dp) {
     var calendar by rememberSaveable { mutableStateOf(false) }
     if (calendar) {
         val context = LocalContext.current
-        DisposableEffect(date,s.day) {
+        val secureCalendar = LocalPrivacy.current.shield
+        DisposableEffect(date,s.day,secureCalendar) {
             val picker = DatePickerDialog(context,{ _,year,month,day ->
                 val selected = LocalDate.of(year,month+1,day)
                 if (selected <= s.day) vm.change { it.copy(date=selected.toString()) }
             },date.year,date.monthValue-1,date.dayOfMonth)
             picker.datePicker.maxDate = s.day.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()-1
             picker.setOnDismissListener { calendar=false }
+            if (secureCalendar) picker.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
             picker.show()
             onDispose { picker.setOnDismissListener(null); picker.dismiss() }
         }

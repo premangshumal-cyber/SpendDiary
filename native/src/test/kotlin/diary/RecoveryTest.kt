@@ -100,4 +100,25 @@ class RecoveryTest {
         assertThrows(Exception::class.java) { repo.restore(preview) }
         assertEquals(521, repo.db.ledger().count())
     }
+
+    @Test fun encryptedRestoreChecksEveryRowAndRejectsCorruption() {
+        val secret = "test only 2026!".toCharArray()
+        val out = ByteArrayOutputStream()
+        ProtectedBackup.encrypt(out,secret).use { repo.snapshot(it,null) }
+        val bytes = out.toByteArray()
+        fun preview() = ProtectedBackup.decrypt(bytes.inputStream(),secret).use(repo::preview)
+        val saved = preview()
+        assertEquals(8,saved.count)
+        assertEquals(ResultCounts(0,8,0),repo.restore(saved))
+        bytes[bytes.lastIndex] = (bytes.last().toInt() xor 1).toByte()
+        assertThrows(Exception::class.java) { preview() }
+        assertEquals(0,repo.db.ledger().stagedCount())
+        assertEquals(1235000L,repo.summary("2026-12").total)
+    }
+    @Test fun rejectFileSchemeBeforeAnyExport() {
+        assertThrows(IllegalArgumentException::class.java) {
+            repo.export(context.contentResolver,Uri.parse("file:///untrusted.json"),context.cacheDir,null)
+        }
+        assertEquals(reminder,repo.db.ledger().value("backupMonth"))
+    }
 }

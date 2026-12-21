@@ -117,4 +117,38 @@ class ScreenTest {
         click("Delete","Cancel","Delete","Delete expense")
         waitLabel("No expenses this month")
     }
+
+    @Test fun privateReportsAndPolicy() {
+        waitLabel("New expense")
+        click("9","Travel","Cash","Save ₹9")
+        waitLabel("Save ₹0")
+        click("Summary")
+        waitLabel("₹9")
+        rule.onNodeWithContentDescription("Privacy and security").performClick()
+        waitLabel("Hide amounts in reports")
+        click("Hide amounts in reports","Block screenshots and recording")
+        val secure = android.view.WindowManager.LayoutParams.FLAG_SECURE
+        rule.runOnIdle { Assert.assertTrue(rule.activity.window.attributes.flags and secure != 0) }
+        click("Privacy policy")
+        waitLabel("SpendDiary for Android · 21 December 2026")
+        click("Cancel")
+        waitLabel("••••")
+        rule.onAllNodesWithText("₹9").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Privacy and security").performClick()
+        click("Allow screenshots","Show amounts","Cancel")
+        waitLabel("₹9")
+    }
+
+    @Test fun lockedStartNeverShowsEntryOrSummary() {
+        waitLabel("New expense")
+        val prefs = rule.activity.getSharedPreferences("screen",0)
+        prefs.edit().putBoolean("lock",true).commit()
+        try {
+            rule.activityRule.scenario.recreate()
+            waitLabel("Your diary is locked")
+            rule.onNodeWithText("New expense").assertDoesNotExist()
+            rule.onNodeWithText("Summary").assertDoesNotExist()
+            rule.onNodeWithText("Unlock").assertIsDisplayed()
+        } finally { prefs.edit().clear().commit() }
+    }
 }

@@ -3,4 +3,5 @@
     <color name="colorPrimary">#1D40BB</color>
     <color name="colorPrimaryDark">#14171F</color>
     <color name="colorAccent">#1D40BB</color>
+    <color name="diary_background">#1F40B9</color>
 </resources>

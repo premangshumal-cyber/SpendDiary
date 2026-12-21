@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => ({
         },
         workbox: {
           cacheId: 'spenddiary',
-          globPatterns: ['**/*.{html,css,js,woff2,png}'],
+          globPatterns: ['**/*.{html,css,js,woff2,png,webp}'],
           navigateFallback: base + 'index.html',
           navigateFallbackAllowlist: [/^\/SpendDiary\//],
           cleanupOutdatedCaches: true,
