@@ -130,7 +130,7 @@ class ScreenTest {
         val secure = android.view.WindowManager.LayoutParams.FLAG_SECURE
         rule.runOnIdle { Assert.assertTrue(rule.activity.window.attributes.flags and secure != 0) }
         click("Privacy policy")
-        waitLabel("SpendDiary for Android · 21 December 2026")
+        waitLabel("SpendDiary for Android · 22 December 2026")
         click("Cancel")
         waitLabel("••••")
         rule.onAllNodesWithText("₹9").assertCountEquals(0)

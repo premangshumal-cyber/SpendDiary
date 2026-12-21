@@ -24,6 +24,12 @@ jobs:
           pip install openpyxl==3.1.5
       - run: android/gradlew -p native testDebugUnitTest lintRelease assembleRelease bundleRelease --continue --console=plain
       - run: python3 native/verify.py
+      - run: android/gradlew -p native -Ptrial=true assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpendDiary-2.2.0-TEST-guest-only
+          path: native/build/outputs/apk/debug/*.apk
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -48,3 +54,18 @@ jobs:
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run test:e2e && node native/check-reader.cjs
       - run: npm audit
+  firestore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          curl -fsSL --retry 3 https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar -o "$RUNNER_TEMP/firestore.jar"
+          echo "9d43599ed6151199e8d604dc87fac51218e49e5f3a48519b1ae560bbe5e3382d  $RUNNER_TEMP/firestore.jar" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/firestore.jar" --project_id demo-spenddiary --host 127.0.0.1 --port 8080 --rules cloud/firestore.rules > "$RUNNER_TEMP/firestore.log" 2>&1 &
+          for i in {1..60}; do grep -q 'API endpoint' "$RUNNER_TEMP/firestore.log" && break; sleep 1; done
+          python3 cloud/check.py

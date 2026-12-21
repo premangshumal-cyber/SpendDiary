@@ -160,7 +160,7 @@ internal val LocalPrivacy = staticCompositionLocalOf<Privacy> { error("Missing s
 @Composable internal fun PrivacyOptions(vm: DiaryModel) {
     val p = LocalPrivacy.current
     Wordmark()
-    Label("Version 2.1.0 · Offline expense diary",14,Muted)
+    Label("Version 2.2.0 · Personal expense diary",14,Muted)
     Action(if (p.enabled) "Turn off app lock" else "Set up app lock",true) {
         if (p.enabled) p.disable() else p.authenticate()
     }
@@ -203,9 +203,9 @@ internal val LocalPrivacy = staticCompositionLocalOf<Privacy> { error("Missing s
 }
 
 @Composable internal fun Policy() {
-    Label("SpendDiary for Android · 21 December 2026",14,Muted)
+    Label("SpendDiary for Android · 22 December 2026",14,Muted)
     Label("SpendDiary stores expenses, dates, amounts, payment methods, categories, notes, drafts and settings to show your history and calculate reports. Records stay in app-private storage. Room has no extra database password. Use a secure device lock.")
-    Label("No account, advertising, tracking or developer server. SpendDiary has no internet permission. Android handles authentication. The app does not receive your fingerprint or device PIN. Screen protection depends on your phone.")
+    Label("Optional Google sign-in shares your identity with Firebase Authentication and syncs expenses, including notes, with Firestore. Guest expenses require explicit import. Only confirmed changes can be recovered. There is no end-to-end encryption. Sign-out retains local data. Account deletion removes cloud expenses and retains a UID marker to prevent replay. Android handles authentication. The app does not receive your fingerprint or device PIN. Screen protection depends on your phone.")
     Label("The document picker grants access to files you select. Your provider may sync them. JSON and Excel are readable by anyone with file access. Encrypted backups require your passphrase on restore. We cannot recover it.")
     Label("Old records may remain in the original WebView after migration. The app retains local information until you delete it or clear storage. Erase local data also removes migration data and settings. Delete exports and browser records separately. Automatic Android backup and transfer are disabled in the app configuration.")
     Label("Check this page after updates for policy changes. For help, use the SpendDiary GitHub project. Issues are public. Never post records, passwords or screenshots of your diary.")

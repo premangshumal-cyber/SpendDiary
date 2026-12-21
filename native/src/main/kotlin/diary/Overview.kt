@@ -46,6 +46,10 @@ private fun Header(s: State, vm: DiaryModel, data: Summary?) {
                 Label("⋯",22,Paper,Semi)
             }
         }
+        if (vm.owner != null) {
+            val done by vm.complete.collectAsStateWithLifecycle(null)
+            if (done==null) Label("Restoring · totals may be incomplete",13,Paper)
+        }
         if (data != null) {
             Spacer(Modifier.height(5.dp))
             Box(Modifier.heightIn(min=64.dp),contentAlignment=Alignment.CenterStart) {

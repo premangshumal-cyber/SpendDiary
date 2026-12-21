@@ -38,10 +38,21 @@ class MainActivity : FragmentActivity() {
         if (::privacy.isInitialized) privacy.touch()
     }
     override fun onDestroy() {
+        Cloud.auth?.removeAuthStateListener(listener)
         privacy.dispose()
         super.onDestroy()
     }
     private val model by viewModels<DiaryModel>()
+    private var stale by mutableStateOf(false)
+    private val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { auth ->
+        if (model.owner != auth.currentUser?.uid && !stale && !isFinishing) {
+            stale = true
+            model.owner?.let { Cloud.stop(this,it) }
+            startActivity(Intent(this,MainActivity::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            finish()
+        }
+    }
     private val clock = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = model.today(LocalDate.now())
     }
@@ -49,7 +60,9 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         privacy = Privacy(this)
         enableEdgeToEdge(SystemBarStyle.light(0,0), SystemBarStyle.light(0,0))
+        Cloud.auth?.addAuthStateListener(listener)
         setContent {
+            if (stale || model.owner != Cloud.uid) return@setContent
             val state by model.state.collectAsStateWithLifecycle()
             val blue = state.screen == Screen.Summary || state.screen == Screen.History
             SideEffect {
@@ -73,6 +86,7 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         model.today(LocalDate.now())
+        model.foreground()
     }
     override fun onStop() {
         privacy.stop()
@@ -187,6 +201,15 @@ fun Diary(s: State, vm: DiaryModel) {
             deliver?.invoke()
         }
     }
+    if (vm.owner!=null) {
+        val frozen by vm.frozen.collectAsStateWithLifecycle("checking")
+        if (frozen=="checking") return
+        if (frozen!=null) {
+            Account(vm,true)
+            return
+        }
+        ImportPrompt(vm,s)
+    }
     fun pick(block: () -> Unit) {
         try { block() } catch (_: Exception) { vm.notify("Document picker unavailable") }
     }
@@ -223,7 +246,8 @@ fun Diary(s: State, vm: DiaryModel) {
                         }
                     }
                     key(s.panel) {
-                        if (s.panel == Panel.Type) TypeSheet(s.form,vm)
+                        if (s.panel == Panel.Account) Account(vm,false)
+                        else if (s.panel == Panel.Type) TypeSheet(s.form,vm)
                         else if (s.panel != null) Options(s,vm,{ restore() },{
                             pick { encryptedOut.launch("SpendDiary_${s.day}.sdiary") }
                         },{
@@ -260,7 +284,7 @@ private fun Options(s: State, vm: DiaryModel, open: () -> Unit, encrypt: () -> U
                 Panel.Privacy -> PrivacyOptions(vm)
                 Panel.Policy -> Policy()
                 Panel.Erase -> {
-                    Label("Permanently erase all local expenses, drafts, settings and retained upgrade data. The app will close. Exported files, other installations and browser data remain separate.")
+                    Label("Permanently erase ALL accounts on this device including unsynced changes. Cloud copies remain. This removes all local expenses, drafts, settings and retained upgrade data. The app will close. Exported files, other installations and browser data remain separate.")
                     Action("Back up first") { vm.panel(Panel.Backup) }
                     val privacy = LocalPrivacy.current
                     var confirmed by remember { mutableStateOf(false) }
@@ -274,7 +298,7 @@ private fun Options(s: State, vm: DiaryModel, open: () -> Unit, encrypt: () -> U
                     Link("Remind me next month") { vm.defer() }
                 }
                 Panel.Backup -> {
-                    Label("Expenses stay on this device. The JSON backup includes all months and notes. JSON and Excel files are unencrypted. Keep them private.",color=Muted)
+                    Label("Selected diary only. The JSON backup includes all months and notes. JSON and Excel files are unencrypted. Keep them private.",color=Muted)
                     Action("Back up all expenses",enabled=!s.busy,click=backup)
                     Action("Restore from file",true,!s.busy,open)
                     Action("Create encrypted backup",true,!s.busy,encrypt)
@@ -282,7 +306,7 @@ private fun Options(s: State, vm: DiaryModel, open: () -> Unit, encrypt: () -> U
                     Link("Privacy & security") { vm.panel(Panel.Privacy) }
                 }
                 Panel.Restore -> {
-                    Label("Checked ${s.pending?.count} entries. Only missing entries will be added. Existing entries stay as they are. Previously deleted entries may return.",color=Muted)
+                    Label("Destination: ${Cloud.auth?.currentUser?.email ?: "Guest on this phone"}. Checked ${s.pending?.count} entries. Only missing entries will be added. Existing entries stay as they are. Guest restore can bring back deleted entries. Cloud deletions and conflicts are skipped. Only import a file belonging to this diary.",color=Muted)
                     Action("Restore missing entries",enabled=!s.busy) { vm.restore() }
                 }
                 Panel.Delete -> s.removing?.let {

@@ -68,6 +68,8 @@ interface Ledger {
     fun unclaimed(): Int
     @Query("SELECT * FROM Expense e WHERE NOT EXISTS (SELECT 1 FROM Setting WHERE name='claimed/' || e.id) ORDER BY id LIMIT 128")
     fun guests(): List<Expense>
+    @Query("SELECT e.* FROM Expense e JOIN Setting s ON s.name='claimed/' || e.id WHERE s.value=:uid LIMIT 128")
+    fun claims(uid: String): List<Expense>
     @Query("DELETE FROM Expense") fun wipeExpenses()
     @Query("DELETE FROM Replica") fun wipeReplicas()
     @Query("DELETE FROM Draft") fun wipeDrafts()
