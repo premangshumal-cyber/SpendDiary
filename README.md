@@ -1,5 +1,11 @@
 # SpendDiary
 
+## Android 2.1.0 · code 3
+
+The native release is built from `native/`. The original React web app remains in `src/` and the legacy Capacitor build in `android/` supports migration testing. Do not sign or distribute the legacy project as an update. Use [installation and key management](Release.md), [the privacy policy](Privacy.md) and [release history](CHANGELOG.md). Earlier 2.0 documents describe historical builds only.
+
+The default native target updates `in.premangshu.spenddiary` with its original signing certificate. Keep the original app installed. Back up all months before updating. A separate **SpendDiary 2** installation needs an explicit JSON transfer.
+
 [Open SpendDiary](https://premangshumal-cyber.github.io/SpendDiary/) · [Build and deployment](https://github.com/premangshumal-cyber/SpendDiary/actions/workflows/pages.yml)
 
 SpendDiary is an installable personal expense diary for a phone. It starts empty. It uses Indian rupees, stores integer paise and uses your device's local calendar. There is no login, analytics or application server.
@@ -62,11 +68,21 @@ Use `npm run preview` to try the built app under /SpendDiary/. Offline registrat
 - src/pwa.ts handles update consent. src/excel.worker.ts constructs the workbook. The app bundles IBM Plex Sans in three weights and uses the matching Devanagari font for the rupee glyph.
 - src/ledger.test.ts and tests/phone.spec.ts use synthetic records in isolated test contexts. No fixtures are loaded into the app.
 
-## Android APK
+## Native Android 2.0 candidate
 
-The Android edition uses Capacitor with the same React interface, IndexedDB schema and offline Excel worker. Its application ID is `in.premangshu.spenddiary`. Use Android 8 or later with an up-to-date Android System WebView. The APK contains the app files, has no internet permission, and does not fetch updates from the website.
+**SpendDiary 2** is the independent edition for a new signing identity. Build it with `android/gradlew -p native -Pstandalone=true assembleRelease`. It installs beside the old app. To transfer records, export the original diary as JSON and restore that file in SpendDiary 2. Follow the [standalone installation instructions](Android-Upgrade.md#standalone-installation).
 
-The APK and browser keep separate databases. To move records, first use **Summary → Backup & restore → Back up all expenses** in the original app. Select that JSON file under **Restore from file** in the new app. Confirm the count and check your totals before removing the original app. Keep a separate backup off the phone. Android exports use the system document picker.
+[Upgrade, recovery and signing](Android-Upgrade.md) · [Test results and performance measurements](Android-Checks.md)
+
+The Kotlin and Compose Android project lives in `native/`. It uses Room for expenses, drafts and settings and keeps file operations offline. With JDK 21 and the Android SDK set up, run `android/gradlew -p native assembleRelease` from the repository root. This produces an unsigned candidate. A disposable test signature cannot update an owner's installed app. Keep the original app and an off-device JSON backup.
+
+The web application above and its Pages deployment stay independent.
+
+## Legacy Android 1.0 for migration testing
+
+The version 1 Android edition uses Capacitor with the same React interface, IndexedDB schema and offline Excel worker. Its application ID is `in.premangshu.spenddiary`. Use Android 8 or later with an up-to-date Android System WebView. The APK contains the app files, has no internet permission, and does not fetch updates from the website.
+
+The APK and browser keep separate databases. To move records, first use **Summary → Backup & restore → Back up all expenses** in the original app. Select that JSON file under **Restore from file** in the new app. Confirm the count and check your totals. Keep the original installation intact. Keep a separate backup off the phone. Android exports use the system document picker.
 
 Install updates over the existing app. Each update needs a higher versionCode and the same release signing key. Keep signing material outside the repository. Never commit the key, password, backups or generated APK.
 
@@ -74,7 +90,7 @@ To reproduce an unsigned Android release, install JDK 21, Android SDK platform 3
 
 ```sh
 npm ci
-npm run android:sync
+CAP_TELEMETRY_DISABLED=1 npm run android:sync
 cd android
 ./gradlew :app:assembleRelease
 ```

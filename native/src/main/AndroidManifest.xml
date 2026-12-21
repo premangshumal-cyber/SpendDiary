@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" android:maxSdkVersion="27"/>
+    <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/no_transfer" android:name="diary.DiaryApp" android:usesCleartextTraffic="false"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="${diaryLabel}"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name="diary.MainActivity" android:exported="true"
+            android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -62,6 +62,17 @@ export function Backups({ close, done }: { close: () => void; done: (message: st
       }}
     >
       <div className={s.actions}>
+        <img
+          alt="SpendDiary"
+          src={import.meta.env.BASE_URL + 'spenddiary.webp'}
+          style={{
+            width: 'min(65%, 208px)',
+            height: 'auto',
+            display: 'block',
+            margin: '0 auto',
+            background: 'white',
+          }}
+        />
         {pending ? (
           <>
             <p>
@@ -75,8 +86,8 @@ export function Backups({ close, done }: { close: () => void; done: (message: st
         ) : (
           <>
             <p>
-              Expenses stay on this device. Keep a private copy of the JSON file. It includes all
-              months and notes.
+              JSON and Excel files are unencrypted. Keep them private. JSON includes all months and
+              notes.
             </p>
             <button disabled={busy} className={s.primary} onClick={backup}>
               Back up all expenses
